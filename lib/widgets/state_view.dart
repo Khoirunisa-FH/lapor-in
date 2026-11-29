@@ -1,48 +1,51 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
 import '../models/ui_state.dart';
+import '../providers/ui_state_provider.dart';
 
 class StateView<T> extends StatelessWidget {
-  final UiState<T> state;
   final Widget Function(T data) onData;
   final VoidCallback? onRetry;
 
-  const StateView({
-    super.key,
-    required this.state,
-    required this.onData,
-    this.onRetry,
-  });
+  const StateView({super.key, required this.onData, this.onRetry});
 
   @override
   Widget build(BuildContext context) {
-    switch (state.status) {
-      case UiStatus.loading:
-        return const Center(child: CircularProgressIndicator());
+    return Consumer<UiStateProvider<T>>(
+      builder: (context, provider, child) {
+        final state = provider.state;
 
-      case UiStatus.data:
-        return onData(state.data as T);
+        switch (state.status) {
+          case UiStatus.loading:
+            return const Center(child: CircularProgressIndicator());
 
-      case UiStatus.empty:
-        return const Center(child: Text('Belum ada data tersedia'));
+          case UiStatus.data:
+            return onData(state.data as T);
 
-      case UiStatus.error:
-        return Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                state.message ?? 'Terjadi kesalahan',
-                textAlign: TextAlign.center,
+          case UiStatus.empty:
+            return const Center(child: Text('Belum ada data tersedia'));
+
+          case UiStatus.error:
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    state.message ?? 'Terjadi kesalahan',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  if (onRetry != null)
+                    ElevatedButton(
+                      onPressed: onRetry,
+                      child: const Text('Coba Lagi'),
+                    ),
+                ],
               ),
-              const SizedBox(height: 12),
-              if (onRetry != null)
-                ElevatedButton(
-                  onPressed: onRetry,
-                  child: const Text('Coba Lagi'),
-                ),
-            ],
-          ),
-        );
-    }
+            );
+        }
+      },
+    );
   }
 }
