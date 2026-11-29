@@ -16,8 +16,8 @@ void main() {
 
     // Memastikan halaman login muncul.
     expect(find.text('LAPOR-IN'), findsOneWidget);
-    expect(find.text('Email'), findsOneWidget);
-    expect(find.text('Password'), findsOneWidget);
-    expect(find.text('Masuk'), findsOneWidget);
+    expect(find.text('NIM / NIP'), findsOneWidget);
+    expect(find.text('Kata Sandi'), findsOneWidget);
+    expect(find.text('Masuk ke Akun'), findsOneWidget);
   });
 }
