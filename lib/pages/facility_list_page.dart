@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../repositories/lapor_in_repository.dart';
 
 class FacilityListPage extends StatefulWidget {
   const FacilityListPage({super.key});
@@ -8,68 +9,65 @@ class FacilityListPage extends StatefulWidget {
 }
 
 class _FacilityListPageState extends State<FacilityListPage> {
-  final bool _isOffline = false;
-  DateTime? _lastCacheTime = DateTime.now();
+  final LaporInRepository _repository = LaporInRepository();
+  List<dynamic> _facilities = [];
+  bool _isLoading = true;
+  String? _error;
+  DateTime? _lastCacheTime;
 
-  final List<Map<String, String>> _facilities = [
-    {'name': 'Ruang Pelayanan', 'location': 'Lantai 1', 'status': 'Tersedia'},
-    {'name': 'Ruang Pengaduan', 'location': 'Lantai 1', 'status': 'Tersedia'},
-    {
-      'name': 'Ruang Administrasi',
-      'location': 'Lantai 2',
-      'status': 'Tersedia',
-    },
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadFacilities();
+  }
 
-  Future<void> _refreshFacilities() async {
-    // Sementara menggunakan simulasi refresh.
-    // Nanti diganti dengan pengambilan data dari API.
-    await Future.delayed(const Duration(seconds: 1));
-
-    if (!mounted) return;
-
+  Future<void> _loadFacilities({bool forceRefresh = false}) async {
     setState(() {
-      _lastCacheTime = DateTime.now();
+      _isLoading = true;
+      _error = null;
     });
+
+    try {
+      final data = await _repository.getFacilities(forceRefresh: forceRefresh);
+      if (!mounted) return;
+      setState(() {
+        _facilities = data;
+        _lastCacheTime = DateTime.now();
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString();
+        _isLoading = false;
+      });
+    }
   }
 
   String _formatCacheTime(DateTime? time) {
     if (time == null) return 'Belum tersedia';
-
     final date = time.day.toString().padLeft(2, '0');
     final month = time.month.toString().padLeft(2, '0');
     final year = time.year;
     final hour = time.hour.toString().padLeft(2, '0');
     final minute = time.minute.toString().padLeft(2, '0');
-
     return '$date/$month/$year pukul $hour:$minute';
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Daftar Fasilitas')),
+      appBar: AppBar(
+        title: const Text('Daftar Fasilitas'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: () => _loadFacilities(forceRefresh: true),
+          ),
+        ],
+      ),
       body: Column(
         children: [
-          if (_isOffline)
-            Container(
-              width: double.infinity,
-              color: Colors.orange.shade100,
-              padding: const EdgeInsets.all(12),
-              child: const Row(
-                children: [
-                  Icon(Icons.wifi_off, color: Colors.deepOrange),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Mode offline - menampilkan data tersimpan',
-                      style: TextStyle(color: Colors.deepOrange),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
           Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
@@ -78,41 +76,53 @@ class _FacilityListPageState extends State<FacilityListPage> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Terakhir disimpan: '
-                    '${_formatCacheTime(_lastCacheTime)}',
+                    'Terakhir disimpan: ${_formatCacheTime(_lastCacheTime)}',
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),
               ],
             ),
           ),
-
           Expanded(
-            child: RefreshIndicator(
-              onRefresh: _refreshFacilities,
-              child: ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: _facilities.length,
-                itemBuilder: (context, index) {
-                  final facility = _facilities[index];
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                ? Center(child: Text('Gagal memuat: $_error'))
+                : RefreshIndicator(
+                    onRefresh: () => _loadFacilities(forceRefresh: true),
+                    child: ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: _facilities.length,
+                      itemBuilder: (context, index) {
+                        final item = _facilities[index] as Map<String, dynamic>;
+                        final id = item['id']?.toString() ?? '-';
+                        final name =
+                            item['name']?.toString() ??
+                            item['nama_fasilitas']?.toString() ??
+                            'Fasilitas #$id';
+                        final location =
+                            item['location']?.toString() ??
+                            item['lokasi']?.toString() ??
+                            '';
+                        final status = item['status']?.toString() ?? 'Tersedia';
 
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    child: ListTile(
-                      leading: const CircleAvatar(
-                        child: Icon(Icons.business_outlined),
-                      ),
-                      title: Text(facility['name']!),
-                      subtitle: Text(facility['location']!),
-                      trailing: Chip(
-                        label: Text(facility['status']!),
-                        backgroundColor: Colors.green.shade100,
-                      ),
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          child: ListTile(
+                            leading: CircleAvatar(child: Text(id)),
+                            title: Text(name),
+                            subtitle: Text(
+                              location.isEmpty ? 'ID: $id' : location,
+                            ),
+                            trailing: Chip(
+                              label: Text(status),
+                              backgroundColor: Colors.green.shade100,
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
-            ),
+                  ),
           ),
         ],
       ),

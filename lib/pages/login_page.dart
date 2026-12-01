@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../repositories/lapor_in_repository.dart';
+import 'home_page.dart';
+
 class LoginPage extends StatefulWidget {
   final Future<void> Function(String nimNip, String password)? onLogin;
 
@@ -13,6 +16,7 @@ class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
   final _nimNipController = TextEditingController();
   final _passwordController = TextEditingController();
+  final LaporInRepository _repository = LaporInRepository();
 
   bool _isLoading = false;
   bool _obscurePassword = true;
@@ -30,23 +34,23 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
 
-    if (widget.onLogin == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Login belum terhubung ke server API.')),
-      );
-      return;
-    }
-
     setState(() => _isLoading = true);
 
     try {
-      await widget.onLogin!(
-        _nimNipController.text.trim(),
-        _passwordController.text,
-      );
+      final nimNip = _nimNipController.text.trim();
+      final password = _passwordController.text;
+
+      if (widget.onLogin != null) {
+        await widget.onLogin!(nimNip, password);
+      } else {
+        await _repository.login(nimNip: nimNip, password: password);
+        if (!mounted) return;
+        Navigator.of(
+          context,
+        ).pushReplacement(MaterialPageRoute(builder: (_) => const HomePage()));
+      }
     } catch (e) {
       if (!mounted) return;
-
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(e.toString())));
@@ -140,7 +144,6 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                         ),
                         const SizedBox(height: 24),
-
                         _fieldLabel('NIM / NIP'),
                         TextFormField(
                           controller: _nimNipController,
@@ -157,7 +160,6 @@ class _LoginPageState extends State<LoginPage> {
                           },
                         ),
                         const SizedBox(height: 16),
-
                         _fieldLabel('Kata Sandi'),
                         TextFormField(
                           controller: _passwordController,
@@ -189,7 +191,6 @@ class _LoginPageState extends State<LoginPage> {
                           },
                         ),
                         const SizedBox(height: 20),
-
                         SizedBox(
                           height: 42,
                           child: ElevatedButton(
@@ -222,7 +223,6 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                         ),
                         const SizedBox(height: 20),
-
                         const Text(
                           'Gunakan Akun SSO Akademik Kampus',
                           textAlign: TextAlign.center,

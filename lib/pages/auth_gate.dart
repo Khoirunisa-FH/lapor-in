@@ -3,13 +3,13 @@ import 'package:flutter/material.dart';
 import 'login_page.dart';
 
 class AuthGate extends StatefulWidget {
-  final Future<bool> Function() checkSession;
-  final Widget homePage;
+  final Future<Widget?> Function() checkSessionAndResolveHome;
+  final Future<void> Function(String nimNip, String password)? onLogin;
 
   const AuthGate({
     super.key,
-    required this.checkSession,
-    required this.homePage,
+    required this.checkSessionAndResolveHome,
+    this.onLogin,
   });
 
   @override
@@ -17,34 +17,31 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> {
-  late Future<bool> _sessionFuture;
+  late Future<Widget?> _homeFuture;
 
   @override
   void initState() {
     super.initState();
-    _sessionFuture = widget.checkSession();
+    _homeFuture = widget.checkSessionAndResolveHome();
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<bool>(
-      future: _sessionFuture,
+    return FutureBuilder<Widget?>(
+      future: _homeFuture,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (snapshot.connectionState != ConnectionState.done) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
         }
 
-        if (snapshot.hasError) {
-          return const LoginPage();
+        final targetHome = snapshot.data;
+        if (targetHome != null) {
+          return targetHome;
         }
 
-        if (snapshot.data == true) {
-          return widget.homePage;
-        }
-
-        return const LoginPage();
+        return LoginPage(onLogin: widget.onLogin);
       },
     );
   }

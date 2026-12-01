@@ -1,96 +1,112 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../repositories/lapor_in_repository.dart';
 
 class ComplaintHistoryPage extends StatefulWidget {
   const ComplaintHistoryPage({super.key});
 
   @override
-  State<ComplaintHistoryPage> createState() => _ComplaintHistoryPageState();
+  State<ComplaintHistoryPage> createState() => ComplaintHistoryPageState();
 }
 
-class _ComplaintHistoryPageState extends State<ComplaintHistoryPage> {
-  final bool _isOffline = false;
-  DateTime? _lastCacheTime = DateTime.now();
+class ComplaintHistoryPageState extends State<ComplaintHistoryPage> {
+  static const String _cacheKey = 'lapor_in_cache_my_complaints';
 
-  final List<Map<String, String>> _complaints = [
-    {
-      'title': 'Fasilitas toilet rusak',
-      'date': '28/11/2026',
-      'status': 'Diproses',
-    },
-    {
-      'title': 'Lampu ruang kelas mati',
-      'date': '27/11/2026',
-      'status': 'Selesai',
-    },
-    {
-      'title': 'Kebersihan lingkungan',
-      'date': '25/11/2026',
-      'status': 'Menunggu',
-    },
-  ];
+  final LaporInRepository _repository = LaporInRepository();
+  List<dynamic> _complaints = [];
+  bool _isLoading = true;
+  String? _error;
+  DateTime? _lastCacheTime;
 
-  Future<void> _refreshComplaints() async {
-    // Sementara menggunakan simulasi refresh.
-    // Nantinya diganti dengan pengambilan data dari API.
-    await Future.delayed(const Duration(seconds: 1));
+  @override
+  void initState() {
+    super.initState();
+    loadComplaints();
+  }
 
-    if (!mounted) return;
+  Future<void> _loadFromLocalCache() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_cacheKey);
+    if (raw != null && raw.isNotEmpty) {
+      final decoded = jsonDecode(raw);
+      if (decoded is List && mounted) {
+        setState(() {
+          _complaints = decoded;
+        });
+      }
+    }
+  }
 
+  Future<void> loadComplaints({bool forceRefresh = false}) async {
     setState(() {
-      _lastCacheTime = DateTime.now();
+      _isLoading = true;
+      _error = null;
     });
+
+    await _loadFromLocalCache();
+
+    try {
+      final data = await _repository.getMyComplaints(
+        forceRefresh: forceRefresh,
+      );
+      if (!mounted) return;
+      setState(() {
+        _complaints = data;
+        _lastCacheTime = DateTime.now();
+        _error = null;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = _complaints.isEmpty
+            ? 'Gagal memuat riwayat dari server: $e'
+            : 'Endpoint riwayat server masih bermasalah (500), menampilkan data tersimpan di perangkat.';
+        _isLoading = false;
+      });
+    }
   }
 
   String _formatCacheTime(DateTime? time) {
     if (time == null) return 'Belum tersedia';
-
     final date = time.day.toString().padLeft(2, '0');
     final month = time.month.toString().padLeft(2, '0');
     final year = time.year;
     final hour = time.hour.toString().padLeft(2, '0');
     final minute = time.minute.toString().padLeft(2, '0');
-
     return '$date/$month/$year pukul $hour:$minute';
   }
 
   Color _statusColor(String status) {
-    switch (status) {
-      case 'Selesai':
+    switch (status.toLowerCase()) {
+      case 'selesai':
+      case 'resolved':
         return Colors.green;
-      case 'Diproses':
+      case 'diproses':
+      case 'in_progress':
         return Colors.orange;
-      case 'Menunggu':
-        return Colors.blue;
       default:
-        return Colors.grey;
+        return Colors.blue;
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Riwayat Pengaduan')),
+      appBar: AppBar(
+        title: const Text('Riwayat Pengaduan'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: () => loadComplaints(forceRefresh: true),
+          ),
+        ],
+      ),
       body: Column(
         children: [
-          if (_isOffline)
-            Container(
-              width: double.infinity,
-              color: Colors.orange.shade100,
-              padding: const EdgeInsets.all(12),
-              child: const Row(
-                children: [
-                  Icon(Icons.wifi_off, color: Colors.deepOrange),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Mode offline - menampilkan data tersimpan',
-                      style: TextStyle(color: Colors.deepOrange),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
           Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
@@ -99,46 +115,66 @@ class _ComplaintHistoryPageState extends State<ComplaintHistoryPage> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Terakhir disimpan: '
-                    '${_formatCacheTime(_lastCacheTime)}',
+                    'Terakhir disimpan: ${_formatCacheTime(_lastCacheTime)}',
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),
               ],
             ),
           ),
-
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _refreshComplaints,
-              child: ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: _complaints.length,
-                itemBuilder: (context, index) {
-                  final complaint = _complaints[index];
-                  final status = complaint['status']!;
-
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    child: ListTile(
-                      leading: const CircleAvatar(
-                        child: Icon(Icons.assignment_outlined),
-                      ),
-                      title: Text(complaint['title']!),
-                      subtitle: Text('Tanggal: ${complaint['date']}'),
-                      trailing: Chip(
-                        label: Text(status),
-                        labelStyle: TextStyle(
-                          color: _statusColor(status),
-                          fontSize: 12,
-                        ),
-                        backgroundColor: _statusColor(status).withAlpha(30),
-                      ),
-                    ),
-                  );
-                },
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Card(
+                color: Colors.amber.shade50,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(_error!, style: const TextStyle(fontSize: 12)),
+                ),
               ),
             ),
+          Expanded(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _complaints.isEmpty
+                ? const Center(child: Text('Belum ada pengaduan.'))
+                : RefreshIndicator(
+                    onRefresh: () => loadComplaints(forceRefresh: true),
+                    child: ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: _complaints.length,
+                      itemBuilder: (context, index) {
+                        final item = _complaints[index] as Map<String, dynamic>;
+                        final title =
+                            item['title']?.toString() ??
+                            item['judul']?.toString() ??
+                            'Tanpa Judul';
+                        final date = item['created_at']?.toString() ?? '-';
+                        final status = item['status']?.toString() ?? 'Menunggu';
+
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          child: ListTile(
+                            leading: const CircleAvatar(
+                              child: Icon(Icons.assignment_outlined),
+                            ),
+                            title: Text(title),
+                            subtitle: Text('Tanggal: $date'),
+                            trailing: Chip(
+                              label: Text(status),
+                              labelStyle: TextStyle(
+                                color: _statusColor(status),
+                                fontSize: 12,
+                              ),
+                              backgroundColor: _statusColor(
+                                status,
+                              ).withAlpha(30),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
           ),
         ],
       ),

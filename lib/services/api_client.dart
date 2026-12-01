@@ -22,9 +22,10 @@ class ApiClient {
   final Duration timeout;
 
   ApiClient({
-    this.baseUrl = 'http://10.0.2.2:8000/api/v1',
+    this.baseUrl =
+        'https://happy-spirit-production-dc95e51a.up.railway.app/api/v1',
     http.Client? httpClient,
-    this.timeout = const Duration(seconds: 10),
+    this.timeout = const Duration(seconds: 15),
   }) : _httpClient = httpClient ?? http.Client();
 
   Map<String, String> _buildHeaders({String? token, bool isJson = true}) {

@@ -1,7 +1,9 @@
-﻿import 'dart:io';
+﻿import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../repositories/lapor_in_repository.dart';
 import '../services/api_client.dart';
@@ -23,6 +25,8 @@ class CreateComplaintScreen extends StatefulWidget {
 
 class _CreateComplaintScreenState extends State<CreateComplaintScreen>
     with WidgetsBindingObserver {
+  static const String _myComplaintsCacheKey = 'lapor_in_cache_my_complaints';
+
   final _formKey = GlobalKey<FormState>();
   final _facilityIdController = TextEditingController();
   final _titleController = TextEditingController();
@@ -83,6 +87,40 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen>
     });
   }
 
+  Future<void> _appendToLocalHistoryCache({
+    required dynamic response,
+    required String facilityId,
+    required String category,
+    required String title,
+    required String description,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_myComplaintsCacheKey);
+    final List<dynamic> list = (raw != null && raw.isNotEmpty)
+        ? List<dynamic>.from(jsonDecode(raw) as List)
+        : [];
+
+    Map<String, dynamic> newItem = {
+      'facility_id': facilityId,
+      'category': category,
+      'title': title,
+      'description': description,
+      'status': 'Menunggu',
+      'created_at': DateTime.now().toIso8601String(),
+    };
+
+    if (response is Map<String, dynamic>) {
+      if (response['data'] is Map<String, dynamic>) {
+        newItem = Map<String, dynamic>.from(response['data'] as Map);
+      } else if (response.containsKey('title') || response.containsKey('id')) {
+        newItem = Map<String, dynamic>.from(response);
+      }
+    }
+
+    list.insert(0, newItem);
+    await prefs.setString(_myComplaintsCacheKey, jsonEncode(list));
+  }
+
   Future<void> _pickPhoto() async {
     if (_isSubmitting) return;
     final XFile? picked = await _picker.pickImage(
@@ -134,7 +172,7 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen>
 
     try {
       final String? token = await widget.repository.getToken();
-      await widget.apiClient.postMultipart(
+      final response = await widget.apiClient.postMultipart(
         '/complaints',
         token: token,
         fields: {
@@ -145,6 +183,14 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen>
         },
         fileField: 'photo',
         filePath: _photoPath,
+      );
+
+      await _appendToLocalHistoryCache(
+        response: response,
+        facilityId: facilityId,
+        category: category,
+        title: title,
+        description: description,
       );
 
       if (!mounted) return;
@@ -336,7 +382,7 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen>
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
                   labelText: 'ID Fasilitas',
-                  hintText: 'Contoh: 1',
+                  hintText: 'Contoh: 1 atau 2',
                   border: const OutlineInputBorder(),
                   errorText: _fieldErrors['facility_id'],
                 ),
