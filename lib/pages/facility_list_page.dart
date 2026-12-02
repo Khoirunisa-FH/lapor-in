@@ -62,21 +62,23 @@ class FacilityListPageState extends State<FacilityListPage> {
 
   List<Map<String, dynamic>> get _filteredFacilities {
     final query = _searchQuery.trim().toLowerCase();
-    return _facilities.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).where((
-      item,
-    ) {
-      final isVital = item['is_vital'] == true;
-      if (_filterMode == 'Vital' && !isVital) return false;
-      if (_filterMode == 'Umum' && isVital) return false;
+    return _facilities
+        .whereType<Map<String, dynamic>>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where((item) {
+          final isVital = item['is_vital'] == true;
+          if (_filterMode == 'Vital' && !isVital) return false;
+          if (_filterMode == 'Umum' && isVital) return false;
 
-      if (query.isEmpty) return true;
-      final name = (item['name']?.toString() ?? '').toLowerCase();
-      final code = (item['code']?.toString() ?? '').toLowerCase();
-      final location = (item['location']?.toString() ?? '').toLowerCase();
-      return name.contains(query) ||
-          code.contains(query) ||
-          location.contains(query);
-    }).toList();
+          if (query.isEmpty) return true;
+          final name = (item['name']?.toString() ?? '').toLowerCase();
+          final code = (item['code']?.toString() ?? '').toLowerCase();
+          final location = (item['location']?.toString() ?? '').toLowerCase();
+          return name.contains(query) ||
+              code.contains(query) ||
+              location.contains(query);
+        })
+        .toList();
   }
 
   @override
@@ -86,7 +88,7 @@ class FacilityListPageState extends State<FacilityListPage> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -97,19 +99,19 @@ class FacilityListPageState extends State<FacilityListPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Fasilitas Kampus',
+                          'Katalog Fasilitas Kampus',
                           style: TextStyle(
-                            fontSize: 20,
+                            fontSize: 16,
                             fontWeight: FontWeight.w800,
                             color: AppColors.ink,
-                            letterSpacing: -0.4,
+                            letterSpacing: -0.3,
                           ),
                         ),
                         SizedBox(height: 2),
                         Text(
-                          'Pilih lokasi untuk melapor kendala lebih cepat',
+                          'Pilih ruangan atau gedung untuk melapor lebih cepat',
                           style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 12,
                             color: AppColors.inkMuted,
                           ),
                         ),
@@ -118,8 +120,8 @@ class FacilityListPageState extends State<FacilityListPage> {
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
+                      horizontal: 9,
+                      vertical: 4,
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.surface,
@@ -131,14 +133,14 @@ class FacilityListPageState extends State<FacilityListPage> {
                       children: [
                         const Icon(
                           Icons.sync_rounded,
-                          size: 13,
+                          size: 12.5,
                           color: AppColors.inkMuted,
                         ),
-                        const SizedBox(width: 5),
+                        const SizedBox(width: 4),
                         Text(
                           AppFormatters.formatShortSyncTime(_lastSyncTime),
-                          style: const TextStyle(
-                            fontSize: 11,
+                          style: AppTheme.tabularNumber.copyWith(
+                            fontSize: 10.5,
                             color: AppColors.inkMuted,
                             fontWeight: FontWeight.w600,
                           ),
@@ -148,7 +150,7 @@ class FacilityListPageState extends State<FacilityListPage> {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               TextField(
                 controller: _searchController,
                 onChanged: (value) => setState(() => _searchQuery = value),
@@ -183,15 +185,19 @@ class FacilityListPageState extends State<FacilityListPage> {
                         selected: selected,
                         showCheckmark: false,
                         onSelected: (_) => setState(() => _filterMode = mode),
-                        selectedColor: AppColors.ink,
+                        selectedColor: AppColors.obsidian,
                         backgroundColor: AppColors.surface,
                         labelStyle: TextStyle(
                           fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: selected ? Colors.white : AppColors.inkSecondary,
+                          fontWeight: FontWeight.w700,
+                          color: selected
+                              ? Colors.white
+                              : AppColors.inkSecondary,
                         ),
                         side: BorderSide(
-                          color: selected ? AppColors.ink : AppColors.border,
+                          color: selected
+                              ? AppColors.obsidian
+                              : AppColors.border,
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(999),
@@ -241,7 +247,7 @@ class FacilityListPageState extends State<FacilityListPage> {
                   child: ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final item = filtered[index];
                       final id = item['id']?.toString() ?? '-';
@@ -257,27 +263,33 @@ class FacilityListPageState extends State<FacilityListPage> {
                       final isVital = item['is_vital'] == true;
 
                       return Container(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(15),
                         decoration: BoxDecoration(
                           color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(20),
                           border: Border.all(color: AppColors.border),
+                          boxShadow: AppShadows.cardSoft,
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             Container(
-                              width: 46,
-                              height: 46,
+                              width: 48,
+                              height: 48,
                               decoration: BoxDecoration(
                                 color: isVital
                                     ? AppColors.coralSoft
                                     : AppColors.cobaltSoft,
                                 borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: isVital
+                                      ? AppColors.coralBorder
+                                      : AppColors.cobaltBorder,
+                                ),
                               ),
                               child: Icon(
                                 isVital
-                                    ? Icons.priority_high_rounded
+                                    ? Icons.bolt_rounded
                                     : Icons.meeting_room_outlined,
                                 color: isVital
                                     ? AppColors.coral
@@ -298,8 +310,8 @@ class FacilityListPageState extends State<FacilityListPage> {
                                     children: [
                                       Container(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 7,
-                                          vertical: 3,
+                                          horizontal: 7.5,
+                                          vertical: 2.5,
                                         ),
                                         decoration: BoxDecoration(
                                           color: AppColors.bgWarm,
@@ -310,7 +322,7 @@ class FacilityListPageState extends State<FacilityListPage> {
                                         child: Text(
                                           code,
                                           style: AppTheme.monoStyle.copyWith(
-                                            fontSize: 11,
+                                            fontSize: 10.5,
                                             fontWeight: FontWeight.w700,
                                             color: AppColors.inkSecondary,
                                           ),
@@ -319,20 +331,24 @@ class FacilityListPageState extends State<FacilityListPage> {
                                       if (isVital)
                                         Container(
                                           padding: const EdgeInsets.symmetric(
-                                            horizontal: 7,
-                                            vertical: 3,
+                                            horizontal: 7.5,
+                                            vertical: 2.5,
                                           ),
                                           decoration: BoxDecoration(
                                             color: AppColors.coralSoft,
                                             borderRadius: BorderRadius.circular(
                                               7,
                                             ),
+                                            border: Border.all(
+                                              color: AppColors.coralBorder,
+                                            ),
                                           ),
                                           child: const Text(
-                                            'Vital',
+                                            'VITAL',
                                             style: TextStyle(
-                                              fontSize: 10.5,
-                                              fontWeight: FontWeight.w700,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: 0.4,
                                               color: AppColors.coral,
                                             ),
                                           ),
@@ -344,9 +360,10 @@ class FacilityListPageState extends State<FacilityListPage> {
                                     name,
                                     style: const TextStyle(
                                       fontSize: 14.5,
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: FontWeight.w800,
                                       color: AppColors.ink,
                                       height: 1.25,
+                                      letterSpacing: -0.2,
                                     ),
                                   ),
                                   if (location.isNotEmpty) ...[

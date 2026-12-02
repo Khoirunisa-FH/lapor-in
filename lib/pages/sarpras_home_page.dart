@@ -121,7 +121,7 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
   }
 
   List<Map<String, dynamic>> get _allItems => _complaints
-      .whereType<Map>()
+      .whereType<Map<String, dynamic>>()
       .map((e) => Map<String, dynamic>.from(e))
       .toList();
 
@@ -212,8 +212,9 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
                     'Tindak Lanjut Pengaduan',
                     style: TextStyle(
                       fontSize: 17,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                       color: AppColors.ink,
+                      letterSpacing: -0.3,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -231,7 +232,7 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
                     'Status Baru',
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.ink,
                     ),
                   ),
@@ -248,15 +249,17 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
                         onSelected: (_) {
                           setSheetState(() => selectedStatus = status);
                         },
-                        selectedColor: AppColors.ink,
+                        selectedColor: AppColors.obsidian,
                         backgroundColor: AppColors.bgWarm,
                         labelStyle: TextStyle(
                           color: isSelected ? Colors.white : AppColors.ink,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           fontSize: 13,
                         ),
                         side: BorderSide(
-                          color: isSelected ? AppColors.ink : AppColors.border,
+                          color: isSelected
+                              ? AppColors.obsidian
+                              : AppColors.border,
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(999),
@@ -333,14 +336,14 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: const Text(
           'Keluar Akun Sarpras',
-          style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
+          style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink),
         ),
         content: const Text(
-          'Yakin ingin logout dari panel Sarpras?',
-          style: TextStyle(color: AppColors.inkSecondary),
+          'Yakin ingin keluar dari panel Sarpras?',
+          style: TextStyle(color: AppColors.inkSecondary, height: 1.45),
         ),
         actions: [
           TextButton(
@@ -352,7 +355,7 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
               backgroundColor: AppColors.roseText,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Logout'),
+            child: const Text('Keluar'),
           ),
         ],
       ),
@@ -387,21 +390,23 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
     final officerId = _profile?.nimNip ?? 'SARPRAS';
 
     return Scaffold(
+      backgroundColor: AppColors.bg,
       appBar: AppBar(
-        toolbarHeight: 68,
+        toolbarHeight: 74,
+        backgroundColor: AppColors.bg,
         title: Row(
           children: [
             Container(
-              width: 38,
-              height: 38,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
-                color: AppColors.ink,
-                borderRadius: BorderRadius.circular(11),
+                color: AppColors.obsidian,
+                borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(
                 Icons.engineering_rounded,
                 color: AppColors.lime,
-                size: 20,
+                size: 21,
               ),
             ),
             const SizedBox(width: 12),
@@ -413,10 +418,10 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
                   const Text(
                     'LAPOR-IN • Sarpras',
                     style: TextStyle(
-                      fontSize: 16,
+                      fontSize: 16.5,
                       fontWeight: FontWeight.w800,
                       color: AppColors.ink,
-                      letterSpacing: -0.3,
+                      letterSpacing: -0.4,
                     ),
                   ),
                   Text(
@@ -435,21 +440,38 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'Muat ulang',
-            icon: const Icon(Icons.refresh_rounded, color: AppColors.ink),
-            onPressed: () {
-              if (_selectedTab == 0) {
-                _loadAllComplaints(forceRefresh: true);
-              } else {
-                _loadMonthlyReport();
-              }
-            },
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
+          Container(
+            margin: const EdgeInsets.only(right: 6),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+            ),
             child: IconButton(
-              tooltip: 'Logout',
+              tooltip: 'Muat ulang',
+              icon: const Icon(
+                Icons.refresh_rounded,
+                size: 20,
+                color: AppColors.ink,
+              ),
+              onPressed: () {
+                if (_selectedTab == 0) {
+                  _loadAllComplaints(forceRefresh: true);
+                } else {
+                  _loadMonthlyReport();
+                }
+              },
+            ),
+          ),
+          Container(
+            margin: const EdgeInsets.only(right: 14),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: IconButton(
+              tooltip: 'Keluar',
               onPressed: _isLoggingOut ? null : _handleLogout,
               icon: _isLoggingOut
                   ? const SizedBox(
@@ -457,14 +479,14 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.logout_rounded, color: AppColors.ink),
+                  : const Icon(
+                      Icons.logout_rounded,
+                      size: 20,
+                      color: AppColors.ink,
+                    ),
             ),
           ),
         ],
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1),
-        ),
       ),
       body: IndexedStack(
         index: _selectedTab,
@@ -476,7 +498,7 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
           border: Border(top: BorderSide(color: AppColors.border)),
         ),
         child: NavigationBar(
-          height: 66,
+          height: 68,
           backgroundColor: AppColors.surface,
           elevation: 0,
           indicatorColor: AppColors.cobaltSoft,
@@ -490,10 +512,7 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
           destinations: const [
             NavigationDestination(
               icon: Icon(Icons.inbox_outlined, color: AppColors.inkMuted),
-              selectedIcon: Icon(
-                Icons.inbox_rounded,
-                color: AppColors.cobalt,
-              ),
+              selectedIcon: Icon(Icons.inbox_rounded, color: AppColors.cobalt),
               label: 'Tiket Masuk',
             ),
             NavigationDestination(
@@ -517,7 +536,7 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -580,17 +599,19 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
                         showCheckmark: false,
                         onSelected: (_) =>
                             setState(() => _selectedStatus = status),
-                        selectedColor: AppColors.ink,
+                        selectedColor: AppColors.obsidian,
                         backgroundColor: AppColors.surface,
                         labelStyle: TextStyle(
                           fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           color: selected
                               ? Colors.white
                               : AppColors.inkSecondary,
                         ),
                         side: BorderSide(
-                          color: selected ? AppColors.ink : AppColors.border,
+                          color: selected
+                              ? AppColors.obsidian
+                              : AppColors.border,
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(999),
@@ -617,7 +638,8 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
                   title: _searchQuery.isNotEmpty || _selectedStatus != 'Semua'
                       ? 'Tiket tidak ditemukan'
                       : 'Belum ada pengaduan masuk',
-                  subtitle: _searchQuery.isNotEmpty || _selectedStatus != 'Semua'
+                  subtitle:
+                      _searchQuery.isNotEmpty || _selectedStatus != 'Semua'
                       ? 'Coba ubah filter status atau kata kunci pencarian.'
                       : 'Semua pengaduan mahasiswa akan tampil di panel ini.',
                   actionLabel:
@@ -641,7 +663,7 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
                   child: ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final item = filtered[index];
                       final id = item['id']?.toString() ?? '';
@@ -650,15 +672,16 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
                         showReporter: true,
                         onTap: () async {
                           if (id.isEmpty) return;
-                          final updated = await Navigator.of(context).push<bool>(
-                            MaterialPageRoute(
-                              builder: (_) => ComplaintDetailPage(
-                                complaintId: id,
-                                initialData: item,
-                                isSarpras: true,
-                              ),
-                            ),
-                          );
+                          final updated = await Navigator.of(context)
+                              .push<bool>(
+                                MaterialPageRoute(
+                                  builder: (_) => ComplaintDetailPage(
+                                    complaintId: id,
+                                    initialData: item,
+                                    isSarpras: true,
+                                  ),
+                                ),
+                              );
                           if (updated == true && mounted) {
                             _loadAllComplaints(forceRefresh: true);
                           }
@@ -667,19 +690,23 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
                           style: TextButton.styleFrom(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 10,
-                              vertical: 4,
+                              vertical: 5,
                             ),
                             minimumSize: Size.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             foregroundColor: AppColors.cobalt,
+                            backgroundColor: AppColors.cobaltSoft,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(9),
+                            ),
                           ),
                           onPressed: () => _openUpdateStatusSheet(item),
-                          icon: const Icon(Icons.edit_note_rounded, size: 17),
+                          icon: const Icon(Icons.edit_note_rounded, size: 16),
                           label: const Text(
                             'Ubah Status',
                             style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
@@ -711,29 +738,30 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
     final years = [currentYear - 1, currentYear, currentYear + 1];
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
         const Text(
           'Laporan Bulanan Sarpras',
           style: TextStyle(
-            fontSize: 20,
+            fontSize: 18,
             fontWeight: FontWeight.w800,
             color: AppColors.ink,
             letterSpacing: -0.4,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 3),
         const Text(
-          'Rekapitulasi tiket pengaduan per bulan (GET /reports/monthly)',
+          'Rekapitulasi tiket pengaduan per periode bulan & tahun',
           style: TextStyle(fontSize: 12.5, color: AppColors.inkMuted),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(color: AppColors.border),
+            boxShadow: AppShadows.cardSoft,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -790,7 +818,9 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
                 onPressed: _loadingReport ? null : _loadMonthlyReport,
                 icon: const Icon(Icons.analytics_outlined, size: 18),
                 label: Text(
-                  _loadingReport ? 'Memuat Laporan...' : 'Tampilkan Rekapitulasi',
+                  _loadingReport
+                      ? 'Memuat Laporan...'
+                      : 'Tampilkan Rekapitulasi',
                 ),
               ),
             ],
@@ -800,33 +830,34 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
         if (_loadingReport)
           const Column(
             children: [
-              ShimmerBlock(height: 110, radius: 18),
+              ShimmerBlock(height: 110, radius: 20),
               SizedBox(height: 12),
-              ShimmerBlock(height: 140, radius: 18),
+              ShimmerBlock(height: 140, radius: 20),
             ],
           )
         else if (_reportError != null)
           Container(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(20),
               border: Border.all(
                 color: _reportStatusCode == 403
                     ? AppColors.amberBorder
                     : AppColors.roseBorder,
               ),
+              boxShadow: AppShadows.cardSoft,
             ),
             child: Column(
               children: [
                 Container(
-                  width: 48,
-                  height: 48,
+                  width: 50,
+                  height: 50,
                   decoration: BoxDecoration(
                     color: _reportStatusCode == 403
                         ? AppColors.amberBg
                         : AppColors.roseBg,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(15),
                   ),
                   child: Icon(
                     _reportStatusCode == 403
@@ -843,8 +874,8 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
                       ? 'Akses Terbatas (${_reportStatusCode ?? 403})'
                       : 'Gagal Memuat Laporan',
                   style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
                     color: AppColors.ink,
                   ),
                 ),
@@ -855,7 +886,7 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
                   style: const TextStyle(
                     fontSize: 13,
                     color: AppColors.inkMuted,
-                    height: 1.4,
+                    height: 1.45,
                   ),
                 ),
               ],
@@ -887,8 +918,9 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.border),
+        boxShadow: AppShadows.cardSoft,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -897,44 +929,56 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
             'Ringkasan Periode',
             style: TextStyle(
               fontSize: 15,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w800,
               color: AppColors.ink,
+              letterSpacing: -0.2,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           if (entries.isEmpty)
             Text(
               payload.toString(),
-              style: const TextStyle(fontSize: 13, color: AppColors.inkSecondary),
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.inkSecondary,
+              ),
             )
           else
-            ...entries.map(
-              (entry) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        entry.key.replaceAll('_', ' ').toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.inkMuted,
+            ...List.generate(entries.length, (i) {
+              final entry = entries[i];
+              final isLast = i == entries.length - 1;
+              return Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            entry.key.replaceAll('_', ' ').toUpperCase(),
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.4,
+                              color: AppColors.inkMuted,
+                            ),
+                          ),
                         ),
-                      ),
+                        Text(
+                          '${entry.value}',
+                          style: AppTheme.tabularNumber.copyWith(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                      ],
                     ),
-                    Text(
-                      '${entry.value}',
-                      style: AppTheme.tabularNumber.copyWith(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.ink,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+                  ),
+                  if (!isLast) const Divider(),
+                ],
+              );
+            }),
         ],
       ),
     );
@@ -943,11 +987,12 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
   Widget _statTile(String label, int count, Color accent) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppColors.border),
+          boxShadow: AppShadows.cardSoft,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -955,9 +1000,10 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
             Text(
               '$count',
               style: AppTheme.tabularNumber.copyWith(
-                fontSize: 17,
+                fontSize: 18,
                 fontWeight: FontWeight.w800,
                 color: accent,
+                letterSpacing: -0.4,
               ),
             ),
             const SizedBox(height: 2),

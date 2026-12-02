@@ -20,7 +20,28 @@ class AppFormatters {
   static String categoryLabel(String? raw) {
     final c = (raw ?? '').trim();
     if (c.isEmpty) return 'Umum';
-    return c[0].toUpperCase() + c.substring(1).toLowerCase();
+    switch (c.toLowerCase()) {
+      case 'ac':
+        return 'AC / Pendingin';
+      case 'kelistrikan':
+        return 'Kelistrikan';
+      case 'proyektor':
+        return 'Proyektor';
+      case 'sipil':
+        return 'Sipil';
+      case 'jaringan':
+        return 'Jaringan';
+      case 'fasilitas':
+        return 'Fasilitas';
+      case 'kebersihan':
+        return 'Kebersihan';
+      case 'keamanan':
+        return 'Keamanan';
+      case 'akademik':
+        return 'Akademik';
+      default:
+        return c[0].toUpperCase() + c.substring(1).toLowerCase();
+    }
   }
 
   static String formatDateTime(String? isoString) {
@@ -47,7 +68,7 @@ class AppFormatters {
     final yyyy = local.year;
     final hh = local.hour.toString().padLeft(2, '0');
     final min = local.minute.toString().padLeft(2, '0');
-    return '$dd $mm $yyyy • $hh:$min';
+    return '$dd $mm $yyyy, $hh:$min';
   }
 
   static String formatShortSyncTime(DateTime? time) {
@@ -57,7 +78,7 @@ class AppFormatters {
     final mm = local.month.toString().padLeft(2, '0');
     final hh = local.hour.toString().padLeft(2, '0');
     final min = local.minute.toString().padLeft(2, '0');
-    return '$dd/$mm pukul $hh:$min';
+    return '$dd/$mm • $hh:$min';
   }
 }
 
@@ -73,7 +94,7 @@ class AppSnackbar {
         ? AppColors.roseText
         : isSuccess
         ? AppColors.emeraldText
-        : AppColors.ink;
+        : AppColors.obsidian;
     final IconData icon = isError
         ? Icons.error_outline_rounded
         : isSuccess
@@ -98,7 +119,7 @@ class AppSnackbar {
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 13,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -112,8 +133,14 @@ class AppSnackbar {
 class StatusPill extends StatelessWidget {
   final String status;
   final bool compact;
+  final bool uppercase;
 
-  const StatusPill({super.key, required this.status, this.compact = false});
+  const StatusPill({
+    super.key,
+    required this.status,
+    this.compact = false,
+    this.uppercase = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -150,28 +177,30 @@ class StatusPill extends StatelessWidget {
         break;
     }
 
+    final label = uppercase ? normalized.toUpperCase() : normalized;
+
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 8 : 10,
-        vertical: compact ? 4 : 5,
+        vertical: compact ? 3.5 : 5,
       ),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(compact ? 7 : 999),
         border: Border.all(color: border, width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: compact ? 12 : 13, color: text),
-          const SizedBox(width: 5),
+          Icon(icon, size: compact ? 11.5 : 13, color: text),
+          const SizedBox(width: 4.5),
           Text(
-            normalized,
+            label,
             style: TextStyle(
               color: text,
-              fontSize: compact ? 11 : 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.1,
+              fontSize: compact ? 10.5 : 12,
+              fontWeight: FontWeight.w800,
+              letterSpacing: uppercase ? 0.5 : -0.1,
             ),
           ),
         ],
@@ -182,19 +211,23 @@ class StatusPill extends StatelessWidget {
 
 class PriorityPill extends StatelessWidget {
   final String? priority;
+  final bool compact;
 
-  const PriorityPill({super.key, this.priority});
+  const PriorityPill({super.key, this.priority, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
     final isHigh = (priority ?? '').toLowerCase() == 'high';
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 8 : 9,
+        vertical: compact ? 3.5 : 4.5,
+      ),
       decoration: BoxDecoration(
         color: isHigh ? AppColors.coralSoft : AppColors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(compact ? 7 : 9),
         border: Border.all(
-          color: isHigh ? const Color(0xFFFDBA74) : AppColors.border,
+          color: isHigh ? AppColors.coralBorder : AppColors.border,
         ),
       ),
       child: Row(
@@ -202,15 +235,18 @@ class PriorityPill extends StatelessWidget {
         children: [
           Icon(
             isHigh ? Icons.bolt_rounded : Icons.low_priority_rounded,
-            size: 13,
+            size: compact ? 12 : 13,
             color: isHigh ? AppColors.coral : AppColors.inkMuted,
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 3.5),
           Text(
-            isHigh ? 'Prioritas Tinggi' : 'Normal',
+            isHigh
+                ? (compact ? 'PRIORITAS TINGGI' : 'Prioritas Tinggi')
+                : 'Normal',
             style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
+              fontSize: compact ? 10 : 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: isHigh && compact ? 0.4 : 0,
               color: isHigh ? AppColors.coral : AppColors.inkMuted,
             ),
           ),
@@ -261,8 +297,8 @@ class _ShimmerBlockState extends State<ShimmerBlock>
       animation: _controller,
       builder: (context, _) {
         final color = Color.lerp(
-          const Color(0xFFE5E7EB),
-          const Color(0xFFF3F4F6),
+          AppColors.bgWarm,
+          AppColors.borderSoft,
           _controller.value,
         );
         return Container(
@@ -293,28 +329,38 @@ class ComplaintListSkeleton extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         return Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(color: AppColors.border),
+            boxShadow: AppShadows.cardSoft,
           ),
-          child: const Column(
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ShimmerBlock(height: 148, radius: 12),
-              SizedBox(height: 14),
-              Row(
-                children: [
-                  ShimmerBlock(width: 110, height: 22, radius: 999),
-                  Spacer(),
-                  ShimmerBlock(width: 84, height: 24, radius: 999),
-                ],
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ShimmerBlock(width: 110, height: 14, radius: 6),
+                    SizedBox(height: 10),
+                    Row(
+                      children: [
+                        ShimmerBlock(width: 74, height: 22, radius: 7),
+                        SizedBox(width: 8),
+                        ShimmerBlock(width: 96, height: 22, radius: 7),
+                      ],
+                    ),
+                    SizedBox(height: 10),
+                    ShimmerBlock(width: 190, height: 17, radius: 7),
+                    SizedBox(height: 8),
+                    ShimmerBlock(width: 145, height: 13, radius: 6),
+                  ],
+                ),
               ),
-              SizedBox(height: 12),
-              ShimmerBlock(width: 220, height: 18, radius: 8),
-              SizedBox(height: 8),
-              ShimmerBlock(width: 160, height: 14, radius: 8),
+              const SizedBox(width: 12),
+              const ShimmerBlock(width: 72, height: 72, radius: 14),
             ],
           ),
         );
@@ -341,8 +387,9 @@ class FacilityListSkeleton extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(color: AppColors.border),
+            boxShadow: AppShadows.cardSoft,
           ),
           child: const Row(
             children: [
@@ -352,14 +399,14 @@ class FacilityListSkeleton extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ShimmerBlock(width: 90, height: 14, radius: 6),
+                    ShimmerBlock(width: 92, height: 14, radius: 6),
                     SizedBox(height: 8),
                     ShimmerBlock(height: 16, radius: 8),
                   ],
                 ),
               ),
               SizedBox(width: 12),
-              ShimmerBlock(width: 68, height: 26, radius: 999),
+              ShimmerBlock(width: 68, height: 34, radius: 12),
             ],
           ),
         );
@@ -391,47 +438,57 @@ class EmptyStateBox extends StatelessWidget {
         padding: const EdgeInsets.all(28),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 340),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.border),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: AppColors.border),
+              boxShadow: AppShadows.cardSoft,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 58,
+                  height: 58,
+                  decoration: BoxDecoration(
+                    color: AppColors.bgWarm,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Icon(icon, size: 26, color: AppColors.inkSecondary),
                 ),
-                child: Icon(icon, size: 28, color: AppColors.inkMuted),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.ink,
+                const SizedBox(height: 16),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.ink,
+                    letterSpacing: -0.3,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                subtitle,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 13,
-                  height: 1.45,
-                  color: AppColors.inkMuted,
+                const SizedBox(height: 6),
+                Text(
+                  subtitle,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.5,
+                    color: AppColors.inkMuted,
+                  ),
                 ),
-              ),
-              if (actionLabel != null && onAction != null) ...[
-                const SizedBox(height: 18),
-                ElevatedButton(
-                  onPressed: onAction,
-                  child: Text(actionLabel!),
-                ),
+                if (actionLabel != null && onAction != null) ...[
+                  const SizedBox(height: 18),
+                  ElevatedButton(
+                    onPressed: onAction,
+                    child: Text(actionLabel!),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -453,21 +510,22 @@ class ErrorStateBox extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),
           child: Container(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(22),
               border: Border.all(color: AppColors.roseBorder),
+              boxShadow: AppShadows.cardSoft,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 48,
-                  height: 48,
+                  width: 52,
+                  height: 52,
                   decoration: BoxDecoration(
                     color: AppColors.roseBg,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(16),
                   ),
                   child: const Icon(
                     Icons.wifi_off_rounded,
@@ -478,9 +536,10 @@ class ErrorStateBox extends StatelessWidget {
                 const Text(
                   'Gagal Memuat Data',
                   style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
                     color: AppColors.ink,
+                    letterSpacing: -0.3,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -489,12 +548,12 @@ class ErrorStateBox extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 13,
-                    height: 1.4,
+                    height: 1.45,
                     color: AppColors.inkMuted,
                   ),
                 ),
                 if (onRetry != null) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
@@ -536,6 +595,8 @@ class ComplaintCard extends StatelessWidget {
     final ticketCode =
         complaint['ticket_code']?.toString() ?? '#${complaint['id'] ?? '-'}';
     final status = complaint['status']?.toString() ?? 'Menunggu';
+    final priority = complaint['priority']?.toString();
+    final isHighPriority = (priority ?? '').toLowerCase() == 'high';
     final category = AppFormatters.categoryLabel(
       complaint['category']?.toString(),
     );
@@ -553,227 +614,244 @@ class ComplaintCard extends StatelessWidget {
             ? 'Fasilitas #${complaint['facility_id']}'
             : '-');
     final facilityCode = facilityMap?['code']?.toString();
+    final locationLabel = facilityCode != null && facilityCode.isNotEmpty
+        ? '$facilityCode • $facilityName'
+        : facilityName;
 
     final reporterMap = complaint['user'] is Map
         ? Map<String, dynamic>.from(complaint['user'] as Map)
         : null;
     final reporterName = reporterMap?['name']?.toString();
 
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.border, width: 1),
-          ),
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (photoUrl != null && photoUrl.isNotEmpty) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: Image.network(
-                      photoUrl,
-                      fit: BoxFit.cover,
-                      loadingBuilder: (context, child, loadingProgress) {
-                        if (loadingProgress == null) return child;
-                        return Container(
-                          color: AppColors.bgWarm,
-                          child: const Center(
-                            child: SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                          ),
-                        );
-                      },
-                      errorBuilder: (_, _, _) => Container(
-                        color: AppColors.bgWarm,
-                        child: const Center(
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
+    final hasPhoto = photoUrl != null && photoUrl.trim().isNotEmpty;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border, width: 1),
+        boxShadow: AppShadows.cardSoft,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
                             children: [
-                              Icon(
-                                Icons.broken_image_outlined,
-                                size: 18,
-                                color: AppColors.inkMuted,
-                              ),
-                              SizedBox(width: 6),
                               Text(
-                                'Foto tidak tersedia',
-                                style: TextStyle(
-                                  fontSize: 12,
+                                ticketCode,
+                                style: AppTheme.monoStyle.copyWith(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
                                   color: AppColors.inkMuted,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceSubtle,
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: AppColors.borderSoft,
+                                  ),
+                                ),
+                                child: Text(
+                                  category,
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.inkSecondary,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              StatusPill(
+                                status: status,
+                                compact: true,
+                                uppercase: true,
+                              ),
+                              if (isHighPriority)
+                                const PriorityPill(
+                                  priority: 'high',
+                                  compact: true,
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 9),
+                          Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.ink,
+                              height: 1.28,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.location_on_outlined,
+                                size: 14,
+                                color: AppColors.inkMuted,
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  locationLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.inkMuted,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (hasPhoto) ...[
+                      const SizedBox(width: 12),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          width: 76,
+                          height: 76,
+                          decoration: BoxDecoration(
+                            color: AppColors.bgWarm,
+                            border: Border.all(color: AppColors.borderSoft),
+                          ),
+                          child: Image.network(
+                            photoUrl,
+                            fit: BoxFit.cover,
+                            loadingBuilder: (context, child, loadingProgress) {
+                              if (loadingProgress == null) return child;
+                              return const Center(
+                                child: SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              );
+                            },
+                            errorBuilder: (_, _, _) => const Center(
+                              child: Icon(
+                                Icons.broken_image_outlined,
+                                size: 20,
+                                color: AppColors.inkMuted,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
+                    ],
+                  ],
                 ),
-                const SizedBox(height: 12),
-              ],
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.bgWarm,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      ticketCode,
-                      style: AppTheme.monoStyle.copyWith(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.inkSecondary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceSubtle,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Text(
-                      category,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.inkSecondary,
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  StatusPill(status: status, compact: true),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.ink,
-                  height: 1.3,
-                  letterSpacing: -0.2,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.location_on_outlined,
-                    size: 14,
-                    color: AppColors.inkMuted,
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      facilityCode != null && facilityCode.isNotEmpty
-                          ? '$facilityCode • $facilityName'
-                          : facilityName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
+                if (showReporter && reporterName != null) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.person_outline_rounded,
+                        size: 14,
                         color: AppColors.inkMuted,
-                        fontWeight: FontWeight.w500,
                       ),
-                    ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          'Pelapor: $reporterName',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.inkSecondary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
-              ),
-              if (showReporter && reporterName != null) ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: 12),
+                const Divider(),
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     const Icon(
-                      Icons.person_outline_rounded,
-                      size: 14,
+                      Icons.schedule_outlined,
+                      size: 13.5,
                       color: AppColors.inkMuted,
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: 5),
                     Expanded(
                       child: Text(
-                        reporterName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        createdAt,
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 11.5,
                           color: AppColors.inkMuted,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ),
+                    if (trailingAction != null)
+                      trailingAction!
+                    else
+                      const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Lihat Detail',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.cobalt,
+                            ),
+                          ),
+                          SizedBox(width: 3),
+                          Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 14,
+                            color: AppColors.cobalt,
+                          ),
+                        ],
+                      ),
                   ],
                 ),
               ],
-              const SizedBox(height: 10),
-              const Divider(),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.schedule_outlined,
-                    size: 13,
-                    color: AppColors.inkMuted,
-                  ),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: Text(
-                      createdAt,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: AppColors.inkMuted,
-                      ),
-                    ),
-                  ),
-                  if (trailingAction != null)
-                    trailingAction!
-                  else
-                    const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Detail',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.cobalt,
-                          ),
-                        ),
-                        SizedBox(width: 2),
-                        Icon(
-                          Icons.arrow_forward_rounded,
-                          size: 14,
-                          color: AppColors.cobalt,
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
       ),

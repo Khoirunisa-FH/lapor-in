@@ -4,9 +4,9 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:lapor_in_app/main.dart';
-import 'package:lapor_in_app/repositories/lapor_in_repository.dart';
-import 'package:lapor_in_app/services/api_client.dart';
+import 'package:lapor_in/main.dart';
+import 'package:lapor_in/repositories/lapor_in_repository.dart';
+import 'package:lapor_in/services/api_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

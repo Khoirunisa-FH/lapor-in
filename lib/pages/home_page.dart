@@ -59,14 +59,14 @@ class _HomePageState extends State<HomePage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: const Text(
           'Keluar Akun',
-          style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
+          style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink),
         ),
         content: const Text(
-          'Yakin ingin logout dari sesi aplikasi LAPOR-IN?',
-          style: TextStyle(color: AppColors.inkSecondary),
+          'Yakin ingin keluar dari sesi aplikasi LAPOR-IN?',
+          style: TextStyle(color: AppColors.inkSecondary, height: 1.45),
         ),
         actions: [
           TextButton(
@@ -78,7 +78,7 @@ class _HomePageState extends State<HomePage> {
               backgroundColor: AppColors.roseText,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Logout'),
+            child: const Text('Keluar'),
           ),
         ],
       ),
@@ -109,55 +109,82 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  String get _roleBadgeLabel {
+    final raw = (_profile?.role ?? 'mahasiswa').trim().toLowerCase();
+    if (raw.contains('dosen')) return 'DOSEN';
+    if (raw.contains('tendik') || raw.contains('staff')) return 'TENDIK';
+    return 'MAHASISWA';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final userName = _profile?.name ?? 'Mahasiswa';
-    final userIdentifier = _profile?.nimNip ?? '';
+    final userName = (_profile?.name ?? '').trim().isNotEmpty
+        ? _profile!.name!.trim()
+        : 'Pengguna';
+    final userIdentifier = (_profile?.nimNip ?? '').trim();
 
     return Scaffold(
+      backgroundColor: AppColors.bg,
       appBar: AppBar(
-        toolbarHeight: 68,
+        toolbarHeight: 74,
+        backgroundColor: AppColors.bg,
         title: Row(
           children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: AppColors.ink,
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: const Icon(
-                Icons.campaign_rounded,
-                color: AppColors.lime,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'LAPOR-IN',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.ink,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
                   Text(
-                    userIdentifier.isNotEmpty
-                        ? '$userName • $userIdentifier'
-                        : userName,
+                    'Halo, $userName',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.inkMuted,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.ink,
+                      letterSpacing: -0.5,
                     ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Text(
+                          _roleBadgeLabel,
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.6,
+                            color: AppColors.inkSecondary,
+                          ),
+                        ),
+                      ),
+                      if (userIdentifier.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            userIdentifier,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.monoStyle.copyWith(
+                              fontSize: 11,
+                              color: AppColors.inkMuted,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ],
               ),
@@ -165,21 +192,38 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'Muat ulang',
-            icon: const Icon(Icons.refresh_rounded, color: AppColors.ink),
-            onPressed: () {
-              if (_selectedIndex == 0) {
-                _facilityKey.currentState?.loadFacilities(forceRefresh: true);
-              } else {
-                _historyKey.currentState?.loadComplaints(forceRefresh: true);
-              }
-            },
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
+          Container(
+            margin: const EdgeInsets.only(right: 6),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+            ),
             child: IconButton(
-              tooltip: 'Logout',
+              tooltip: 'Muat ulang',
+              icon: const Icon(
+                Icons.refresh_rounded,
+                size: 20,
+                color: AppColors.ink,
+              ),
+              onPressed: () {
+                if (_selectedIndex == 0) {
+                  _facilityKey.currentState?.loadFacilities(forceRefresh: true);
+                } else {
+                  _historyKey.currentState?.loadComplaints(forceRefresh: true);
+                }
+              },
+            ),
+          ),
+          Container(
+            margin: const EdgeInsets.only(right: 14),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: IconButton(
+              tooltip: 'Keluar',
               onPressed: _isLoggingOut ? null : _handleLogout,
               icon: _isLoggingOut
                   ? const SizedBox(
@@ -187,14 +231,14 @@ class _HomePageState extends State<HomePage> {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.logout_rounded, color: AppColors.ink),
+                  : const Icon(
+                      Icons.logout_rounded,
+                      size: 20,
+                      color: AppColors.ink,
+                    ),
             ),
           ),
         ],
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1),
-        ),
       ),
       body: IndexedStack(
         index: _selectedIndex,
@@ -210,16 +254,29 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openCreateComplaint(),
-        backgroundColor: AppColors.cobalt,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text(
-          'Buat Pengaduan',
-          style: TextStyle(fontWeight: FontWeight.w700),
+      floatingActionButton: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: AppShadows.floatingAction,
+        ),
+        child: FloatingActionButton.extended(
+          onPressed: () => _openCreateComplaint(),
+          backgroundColor: AppColors.coral,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          highlightElevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          icon: const Icon(Icons.add_rounded, size: 20),
+          label: const Text(
+            'Buat Laporan',
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 13.5,
+              letterSpacing: -0.2,
+            ),
+          ),
         ),
       ),
       bottomNavigationBar: Container(
@@ -228,7 +285,7 @@ class _HomePageState extends State<HomePage> {
           border: Border(top: BorderSide(color: AppColors.border)),
         ),
         child: NavigationBar(
-          height: 66,
+          height: 68,
           backgroundColor: AppColors.surface,
           elevation: 0,
           indicatorColor: AppColors.cobaltSoft,
@@ -249,7 +306,10 @@ class _HomePageState extends State<HomePage> {
               label: 'Fasilitas',
             ),
             NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined, color: AppColors.inkMuted),
+              icon: Icon(
+                Icons.receipt_long_outlined,
+                color: AppColors.inkMuted,
+              ),
               selectedIcon: Icon(
                 Icons.receipt_long_rounded,
                 color: AppColors.cobalt,

@@ -96,7 +96,7 @@ class ComplaintHistoryPageState extends State<ComplaintHistoryPage> {
   }
 
   List<Map<String, dynamic>> get _allItems => _complaints
-      .whereType<Map>()
+      .whereType<Map<String, dynamic>>()
       .map((e) => Map<String, dynamic>.from(e))
       .toList();
 
@@ -125,44 +125,54 @@ class ComplaintHistoryPageState extends State<ComplaintHistoryPage> {
   Widget build(BuildContext context) {
     final all = _allItems;
     final filtered = _filteredItems;
+    final activeCount = _countByStatus('Menunggu') + _countByStatus('Diproses');
+    final completedCount = _countByStatus('Selesai');
 
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Riwayat Laporan',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.ink,
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Pantau progres dan tindak lanjut aduan Anda',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: AppColors.inkMuted,
-                          ),
-                        ),
-                      ],
+                  Expanded(
+                    child: _heroSummaryCard(
+                      value: '$activeCount',
+                      label: 'Laporan Aktif',
+                      accent: AppColors.cobalt,
+                      badgeBg: AppColors.cobaltSoft,
                     ),
                   ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _heroSummaryCard(
+                      value: '$completedCount',
+                      label: 'Selesai',
+                      accent: AppColors.emeraldText,
+                      badgeBg: AppColors.emeraldBg,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Text(
+                    'Riwayat Pengaduan',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.ink,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  const Spacer(),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
+                      horizontal: 9,
+                      vertical: 4,
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.surface,
@@ -171,8 +181,8 @@ class ComplaintHistoryPageState extends State<ComplaintHistoryPage> {
                     ),
                     child: Text(
                       AppFormatters.formatShortSyncTime(_lastSyncTime),
-                      style: const TextStyle(
-                        fontSize: 11,
+                      style: AppTheme.tabularNumber.copyWith(
+                        fontSize: 10.5,
                         color: AppColors.inkMuted,
                         fontWeight: FontWeight.w600,
                       ),
@@ -180,53 +190,64 @@ class ComplaintHistoryPageState extends State<ComplaintHistoryPage> {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  _statTile('Total', all.length, AppColors.ink),
-                  const SizedBox(width: 8),
-                  _statTile(
-                    'Menunggu',
-                    _countByStatus('Menunggu'),
-                    AppColors.amberText,
-                  ),
-                  const SizedBox(width: 8),
-                  _statTile(
-                    'Diproses',
-                    _countByStatus('Diproses'),
-                    AppColors.cobalt,
-                  ),
-                  const SizedBox(width: 8),
-                  _statTile(
-                    'Selesai',
-                    _countByStatus('Selesai'),
-                    AppColors.emeraldText,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: _statusFilters.map((status) {
                     final selected = _selectedStatus == status;
+                    final badgeNum = status == 'Semua'
+                        ? all.length
+                        : _countByStatus(status);
                     return Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
-                        label: Text(status),
+                        label: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(status),
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? Colors.white.withValues(alpha: 0.16)
+                                    : AppColors.bgWarm,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '$badgeNum',
+                                style: AppTheme.tabularNumber.copyWith(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: selected
+                                      ? Colors.white
+                                      : AppColors.inkSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                         selected: selected,
                         showCheckmark: false,
                         onSelected: (_) =>
                             setState(() => _selectedStatus = status),
-                        selectedColor: AppColors.ink,
+                        selectedColor: AppColors.obsidian,
                         backgroundColor: AppColors.surface,
                         labelStyle: TextStyle(
                           fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: selected ? Colors.white : AppColors.inkSecondary,
+                          fontWeight: FontWeight.w700,
+                          color: selected
+                              ? Colors.white
+                              : AppColors.inkSecondary,
                         ),
                         side: BorderSide(
-                          color: selected ? AppColors.ink : AppColors.border,
+                          color: selected
+                              ? AppColors.obsidian
+                              : AppColors.border,
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(999),
@@ -245,7 +266,7 @@ class ComplaintHistoryPageState extends State<ComplaintHistoryPage> {
                   ),
                   decoration: BoxDecoration(
                     color: AppColors.amberBg,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: AppColors.amberBorder),
                   ),
                   child: Row(
@@ -261,7 +282,7 @@ class ComplaintHistoryPageState extends State<ComplaintHistoryPage> {
                           '$_pendingQueueCount laporan menunggu sinkronisasi.',
                           style: const TextStyle(
                             fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.amberText,
                           ),
                         ),
@@ -272,7 +293,9 @@ class ComplaintHistoryPageState extends State<ComplaintHistoryPage> {
                             ? const SizedBox(
                                 width: 14,
                                 height: 14,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Text('Kirim Sekarang'),
                       ),
@@ -331,7 +354,7 @@ class ComplaintHistoryPageState extends State<ComplaintHistoryPage> {
                       ? 'Temukan fasilitas rusak atau kendala di kampus dan kirim laporan pertamamu.'
                       : 'Coba pilih filter status lain atau tarik layar untuk memuat ulang.',
                   actionLabel: _selectedStatus == 'Semua'
-                      ? 'Buat Pengaduan'
+                      ? 'Buat Laporan'
                       : 'Lihat Semua',
                   onAction: _selectedStatus == 'Semua'
                       ? widget.onCreatePressed
@@ -342,7 +365,7 @@ class ComplaintHistoryPageState extends State<ComplaintHistoryPage> {
                   child: ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final item = filtered[index];
                       final id = item['id']?.toString() ?? '';
@@ -371,39 +394,66 @@ class ComplaintHistoryPageState extends State<ComplaintHistoryPage> {
     );
   }
 
-  Widget _statTile(String label, int count, Color accent) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '$count',
-              style: AppTheme.tabularNumber.copyWith(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: accent,
-              ),
+  Widget _heroSummaryCard({
+    required String value,
+    required String label,
+    required Color accent,
+    required Color badgeBg,
+  }) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppShadows.cardSoft,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  style: AppTheme.tabularNumber.copyWith(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.ink,
+                    height: 1.05,
+                    letterSpacing: -0.6,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.inkMuted,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: AppColors.inkMuted,
-              ),
+          ),
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: badgeBg,
+              borderRadius: BorderRadius.circular(11),
             ),
-          ],
-        ),
+            child: Icon(
+              label == 'Selesai'
+                  ? Icons.verified_rounded
+                  : Icons.pending_actions_rounded,
+              size: 18,
+              color: accent,
+            ),
+          ),
+        ],
       ),
     );
   }

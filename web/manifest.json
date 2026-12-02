@@ -1,6 +1,6 @@
 {
-    "name": "lapor_in_app",
-    "short_name": "lapor_in_app",
+    "name": "lapor_in",
+    "short_name": "lapor_in",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

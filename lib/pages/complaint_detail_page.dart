@@ -107,8 +107,9 @@ class _ComplaintDetailPageState extends State<ComplaintDetailPage> {
                     'Perbarui Status Pengaduan',
                     style: TextStyle(
                       fontSize: 17,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                       color: AppColors.ink,
+                      letterSpacing: -0.3,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -118,6 +119,7 @@ class _ComplaintDetailPageState extends State<ComplaintDetailPage> {
                     style: AppTheme.monoStyle.copyWith(
                       fontSize: 12,
                       color: AppColors.inkMuted,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 18),
@@ -125,7 +127,7 @@ class _ComplaintDetailPageState extends State<ComplaintDetailPage> {
                     'Pilih Status Baru',
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.ink,
                     ),
                   ),
@@ -141,15 +143,17 @@ class _ComplaintDetailPageState extends State<ComplaintDetailPage> {
                         onSelected: (_) {
                           setSheetState(() => selectedStatus = status);
                         },
-                        selectedColor: AppColors.ink,
+                        selectedColor: AppColors.obsidian,
                         backgroundColor: AppColors.bgWarm,
                         labelStyle: TextStyle(
                           color: isSelected ? Colors.white : AppColors.ink,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           fontSize: 13,
                         ),
                         side: BorderSide(
-                          color: isSelected ? AppColors.ink : AppColors.border,
+                          color: isSelected
+                              ? AppColors.obsidian
+                              : AppColors.border,
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(999),
@@ -236,6 +240,7 @@ class _ComplaintDetailPageState extends State<ComplaintDetailPage> {
     final data = _detail;
     final ticketCode =
         data?['ticket_code']?.toString() ?? '#${widget.complaintId}';
+    final currentStatus = data?['status']?.toString() ?? 'Menunggu';
 
     return PopScope(
       canPop: false,
@@ -245,35 +250,38 @@ class _ComplaintDetailPageState extends State<ComplaintDetailPage> {
         }
       },
       child: Scaffold(
+        backgroundColor: AppColors.bg,
         appBar: AppBar(
           leading: IconButton(
             icon: const Icon(Icons.arrow_back_rounded),
             onPressed: () => Navigator.of(context).pop(_hasUpdated),
           ),
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Detail Pengaduan',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-              ),
-              Text(
-                ticketCode,
-                style: AppTheme.monoStyle.copyWith(
-                  fontSize: 11.5,
-                  color: AppColors.inkMuted,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
+          title: Text(
+            ticketCode,
+            style: AppTheme.monoStyle.copyWith(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: AppColors.ink,
+            ),
           ),
           actions: [
+            if (data != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Center(
+                  child: StatusPill(status: currentStatus, compact: true),
+                ),
+              ),
             IconButton(
               tooltip: 'Muat ulang',
-              icon: const Icon(Icons.refresh_rounded),
+              icon: const Icon(Icons.refresh_rounded, size: 20),
               onPressed: _fetchDetail,
             ),
           ],
+          bottom: const PreferredSize(
+            preferredSize: Size.fromHeight(1),
+            child: Divider(height: 1),
+          ),
         ),
         bottomNavigationBar: widget.isSarpras && data != null
             ? SafeArea(
@@ -315,13 +323,13 @@ class _ComplaintDetailPageState extends State<ComplaintDetailPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ShimmerBlock(height: 210, radius: 18),
+                    ShimmerBlock(height: 210, radius: 20),
                     SizedBox(height: 16),
                     ShimmerBlock(width: 160, height: 24, radius: 999),
                     SizedBox(height: 12),
                     ShimmerBlock(height: 28, radius: 8),
                     SizedBox(height: 10),
-                    ShimmerBlock(height: 90, radius: 16),
+                    ShimmerBlock(height: 100, radius: 18),
                   ],
                 ),
               )
@@ -336,7 +344,7 @@ class _ComplaintDetailPageState extends State<ComplaintDetailPage> {
             : RefreshIndicator(
                 onRefresh: _fetchDetail,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 36),
                   children: [
                     if (_error != null) ...[
                       Container(
@@ -368,12 +376,16 @@ class _ComplaintDetailPageState extends State<ComplaintDetailPage> {
                         ),
                       ),
                     ],
-                    _buildPhotoCard(data['photo_url']?.toString()),
-                    const SizedBox(height: 14),
+                    _buildPhotoCard(data),
+                    const SizedBox(height: 16),
+                    _sectionEyebrow('DETAIL LAPORAN'),
+                    const SizedBox(height: 8),
                     _buildHeaderCard(data),
                     const SizedBox(height: 14),
                     _buildMetadataCard(data),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
+                    _sectionEyebrow('RIWAYAT PENANGANAN'),
+                    const SizedBox(height: 8),
                     _buildLogsSection(data['logs']),
                   ],
                 ),
@@ -382,135 +394,256 @@ class _ComplaintDetailPageState extends State<ComplaintDetailPage> {
     );
   }
 
-  Widget _buildPhotoCard(String? photoUrl) {
-    if (photoUrl == null || photoUrl.isEmpty) {
-      return Container(
-        height: 150,
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: const Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.image_not_supported_outlined, color: AppColors.inkMuted),
-              SizedBox(height: 6),
-              Text(
-                'Tidak ada foto lampiran',
-                style: TextStyle(fontSize: 12.5, color: AppColors.inkMuted),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: AspectRatio(
-        aspectRatio: 16 / 10,
-        child: Image.network(
-          photoUrl,
-          fit: BoxFit.cover,
-          loadingBuilder: (context, child, progress) {
-            if (progress == null) return child;
-            return Container(
-              color: AppColors.bgWarm,
-              child: const Center(child: CircularProgressIndicator()),
-            );
-          },
-          errorBuilder: (_, _, _) => Container(
-            color: AppColors.bgWarm,
-            child: const Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.broken_image_outlined, color: AppColors.inkMuted),
-                  SizedBox(height: 6),
-                  Text(
-                    'Gagal memuat foto bukti',
-                    style: TextStyle(fontSize: 12, color: AppColors.inkMuted),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+  Widget _sectionEyebrow(String text) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 11.5,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 0.8,
+        color: AppColors.inkMuted,
       ),
     );
   }
 
-  Widget _buildHeaderCard(Map<String, dynamic> data) {
-    final status = data['status']?.toString() ?? 'Menunggu';
-    final category = AppFormatters.categoryLabel(data['category']?.toString());
+  Widget _buildPhotoCard(Map<String, dynamic> data) {
+    final photoUrl = data['photo_url']?.toString();
     final priority = data['priority']?.toString();
-    final title = data['title']?.toString() ?? 'Tanpa Judul';
-    final description = data['description']?.toString() ?? '-';
+    final isHigh = (priority ?? '').toLowerCase() == 'high';
+
+    final facility = data['facility'] is Map
+        ? Map<String, dynamic>.from(data['facility'] as Map)
+        : null;
+    final facilityName =
+        facility?['name']?.toString() ??
+        'Fasilitas #${data['facility_id'] ?? '-'}';
+
+    final hasPhoto = photoUrl != null && photoUrl.trim().isNotEmpty;
 
     return Container(
-      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.border),
+        boxShadow: AppShadows.cardSoft,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              StatusPill(status: status),
-              PriorityPill(priority: priority),
-              Container(
+          AspectRatio(
+            aspectRatio: 16 / 10,
+            child: hasPhoto
+                ? Image.network(
+                    photoUrl,
+                    fit: BoxFit.cover,
+                    loadingBuilder: (context, child, progress) {
+                      if (progress == null) return child;
+                      return Container(
+                        color: AppColors.bgWarm,
+                        child: const Center(child: CircularProgressIndicator()),
+                      );
+                    },
+                    errorBuilder: (_, __, ___) => Container(
+                      color: AppColors.bgWarm,
+                      child: const Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.broken_image_outlined,
+                              color: AppColors.inkMuted,
+                            ),
+                            SizedBox(height: 6),
+                            Text(
+                              'Gagal memuat foto bukti',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.inkMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                : Container(
+                    color: AppColors.bgWarm,
+                    child: const Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.image_not_supported_outlined,
+                            color: AppColors.inkMuted,
+                          ),
+                          SizedBox(height: 6),
+                          Text(
+                            'Tidak ada foto lampiran',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.inkMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+          ),
+          Positioned(
+            top: 12,
+            left: 12,
+            right: 12,
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.obsidian.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.location_on_rounded,
+                        size: 13,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        facilityName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (isHigh)
+            Positioned(
+              bottom: 12,
+              left: 12,
+              child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.bgWarm,
+                  color: AppColors.amberBg,
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: AppColors.amberBorder),
                 ),
-                child: Text(
-                  category,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.inkSecondary,
-                  ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.bolt_rounded,
+                      size: 13,
+                      color: AppColors.amberText,
+                    ),
+                    SizedBox(width: 4),
+                    Text(
+                      'PRIORITAS TINGGI',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
+                        color: AppColors.amberText,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeaderCard(Map<String, dynamic> data) {
+    final category = AppFormatters.categoryLabel(data['category']?.toString());
+    final title = data['title']?.toString() ?? 'Tanpa Judul';
+    final description = data['description']?.toString() ?? '-';
+    final createdAt = AppFormatters.formatDateTime(
+      data['created_at']?.toString(),
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+        boxShadow: AppShadows.cardSoft,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.bgWarm,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              category,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.inkSecondary,
+              ),
+            ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           Text(
             title,
             style: const TextStyle(
-              fontSize: 19,
+              fontSize: 18,
               fontWeight: FontWeight.w800,
               color: AppColors.ink,
               height: 1.25,
               letterSpacing: -0.4,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text(
             description,
             style: const TextStyle(
-              fontSize: 14,
+              fontSize: 13.5,
               height: 1.55,
               color: AppColors.inkSecondary,
             ),
+          ),
+          const SizedBox(height: 14),
+          const Divider(),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              const Icon(
+                Icons.calendar_today_outlined,
+                size: 14,
+                color: AppColors.inkMuted,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                createdAt,
+                style: AppTheme.tabularNumber.copyWith(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.inkMuted,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -522,7 +655,8 @@ class _ComplaintDetailPageState extends State<ComplaintDetailPage> {
         ? Map<String, dynamic>.from(data['facility'] as Map)
         : null;
     final facilityName =
-        facility?['name']?.toString() ?? 'Fasilitas #${data['facility_id'] ?? '-'}';
+        facility?['name']?.toString() ??
+        'Fasilitas #${data['facility_id'] ?? '-'}';
     final facilityCode = facility?['code']?.toString() ?? '-';
     final isVital = facility?['is_vital'] == true;
 
@@ -532,16 +666,13 @@ class _ComplaintDetailPageState extends State<ComplaintDetailPage> {
     final reporterName = user?['name']?.toString() ?? '-';
     final reporterId = user?['nim_nip']?.toString() ?? '-';
 
-    final createdAt = AppFormatters.formatDateTime(
-      data['created_at']?.toString(),
-    );
-
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.border),
+        boxShadow: AppShadows.cardSoft,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -550,8 +681,9 @@ class _ComplaintDetailPageState extends State<ComplaintDetailPage> {
             'Informasi Lokasi & Pelapor',
             style: TextStyle(
               fontSize: 14,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w800,
               color: AppColors.ink,
+              letterSpacing: -0.2,
             ),
           ),
           const SizedBox(height: 14),
@@ -566,8 +698,6 @@ class _ComplaintDetailPageState extends State<ComplaintDetailPage> {
             'Pelapor',
             '$reporterName • $reporterId',
           ),
-          const SizedBox(height: 12),
-          _infoRow(Icons.calendar_today_outlined, 'Waktu Lapor', createdAt),
         ],
       ),
     );
@@ -605,7 +735,7 @@ class _ComplaintDetailPageState extends State<ComplaintDetailPage> {
                 style: const TextStyle(
                   fontSize: 13.5,
                   color: AppColors.ink,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
@@ -629,8 +759,9 @@ class _ComplaintDetailPageState extends State<ComplaintDetailPage> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.border),
+        boxShadow: AppShadows.cardSoft,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -638,16 +769,16 @@ class _ComplaintDetailPageState extends State<ComplaintDetailPage> {
           Row(
             children: [
               const Text(
-                'Riwayat Aktivitas Tiket',
+                'Linimasa Penanganan',
                 style: TextStyle(
                   fontSize: 14,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                   color: AppColors.ink,
                 ),
               ),
               const Spacer(),
               Text(
-                '${logs.length} log',
+                '${logs.length} pembaruan',
                 style: AppTheme.tabularNumber.copyWith(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -663,13 +794,14 @@ class _ComplaintDetailPageState extends State<ComplaintDetailPage> {
               style: TextStyle(fontSize: 13, color: AppColors.inkMuted),
             )
           else
-            ListView.separated(
+            ListView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: logs.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 14),
               itemBuilder: (context, index) {
                 final log = logs[index];
+                final isLatest = index == logs.length - 1;
+                final isLastItem = index == logs.length - 1;
                 final logStatus = log['status']?.toString() ?? 'Menunggu';
                 final notes =
                     log['notes']?.toString() ??
@@ -683,72 +815,106 @@ class _ComplaintDetailPageState extends State<ComplaintDetailPage> {
                   log['created_at']?.toString(),
                 );
 
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Column(
-                      children: [
-                        Container(
-                          width: 10,
-                          height: 10,
-                          margin: const EdgeInsets.only(top: 5),
-                          decoration: BoxDecoration(
-                            color: index == logs.length - 1
-                                ? AppColors.cobalt
-                                : AppColors.inkMuted,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceSubtle,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppColors.border),
-                        ),
+                return IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        width: 22,
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
+                            Container(
+                              width: 12,
+                              height: 12,
+                              margin: const EdgeInsets.only(top: 4),
+                              decoration: BoxDecoration(
+                                color: isLatest
+                                    ? AppColors.cobalt
+                                    : AppColors.borderStrong,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: isLatest
+                                      ? AppColors.cobaltSoft
+                                      : Colors.transparent,
+                                  width: 3,
+                                ),
+                              ),
+                            ),
+                            if (!isLastItem)
+                              Expanded(
+                                child: Container(
+                                  width: 2,
+                                  margin: const EdgeInsets.symmetric(
+                                    vertical: 4,
+                                  ),
+                                  color: AppColors.border,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(bottom: isLastItem ? 0 : 14),
+                          child: Container(
+                            padding: const EdgeInsets.all(13),
+                            decoration: BoxDecoration(
+                              color: isLatest
+                                  ? AppColors.surfaceElevated
+                                  : AppColors.surfaceSubtle,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: isLatest
+                                    ? AppColors.cobaltBorder
+                                    : AppColors.borderSoft,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                StatusPill(status: logStatus, compact: true),
-                                const Spacer(),
+                                Row(
+                                  children: [
+                                    StatusPill(
+                                      status: logStatus,
+                                      compact: true,
+                                    ),
+                                    const Spacer(),
+                                    Text(
+                                      time,
+                                      style: AppTheme.tabularNumber.copyWith(
+                                        fontSize: 11,
+                                        color: AppColors.inkMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
                                 Text(
-                                  time,
+                                  notes,
                                   style: const TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 13,
+                                    color: AppColors.ink,
+                                    height: 1.45,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  'Oleh: $actorName',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
                                     color: AppColors.inkMuted,
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              notes,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.ink,
-                                height: 1.4,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Oleh: $actorName',
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.inkMuted,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 );
               },
             ),
