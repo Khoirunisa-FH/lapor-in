@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -11,9 +11,10 @@ class ApiException implements Exception {
 
   ApiException({this.statusCode, required this.message, this.fieldErrors});
 
+  bool get isNetworkError => statusCode == null;
+
   @override
-  String toString() =>
-      'ApiException(statusCode: $statusCode, message: $message)';
+  String toString() => message;
 }
 
 class ApiClient {
@@ -25,7 +26,7 @@ class ApiClient {
     this.baseUrl =
         'https://happy-spirit-production-dc95e51a.up.railway.app/api/v1',
     http.Client? httpClient,
-    this.timeout = const Duration(seconds: 15),
+    this.timeout = const Duration(seconds: 20),
   }) : _httpClient = httpClient ?? http.Client();
 
   Map<String, String> _buildHeaders({String? token, bool isJson = true}) {
@@ -39,12 +40,18 @@ class ApiClient {
     return headers;
   }
 
-  Uri _buildUri(String path) {
+  Uri _buildUri(String path, {Map<String, String>? queryParameters}) {
     final cleanBase = baseUrl.endsWith('/')
         ? baseUrl.substring(0, baseUrl.length - 1)
         : baseUrl;
     final cleanPath = path.startsWith('/') ? path : '/$path';
-    return Uri.parse('$cleanBase$cleanPath');
+    final uri = Uri.parse('$cleanBase$cleanPath');
+    if (queryParameters != null && queryParameters.isNotEmpty) {
+      return uri.replace(
+        queryParameters: {...uri.queryParameters, ...queryParameters},
+      );
+    }
+    return uri;
   }
 
   dynamic _handleResponse(http.Response response) {
@@ -68,8 +75,8 @@ class ApiClient {
 
     if (decodedBody is Map<String, dynamic>) {
       if (decodedBody['message'] is String &&
-          (decodedBody['message'] as String).isNotEmpty) {
-        defaultMessage = decodedBody['message'] as String;
+          (decodedBody['message'] as String).trim().isNotEmpty) {
+        defaultMessage = (decodedBody['message'] as String).trim();
       }
 
       if (decodedBody['errors'] is Map<String, dynamic>) {
@@ -78,6 +85,8 @@ class ApiClient {
         errorsMap.forEach((key, value) {
           if (value is List) {
             parsedFieldErrors![key] = value.map((e) => e.toString()).toList();
+          } else if (value != null) {
+            parsedFieldErrors![key] = [value.toString()];
           }
         });
       }
@@ -87,10 +96,8 @@ class ApiClient {
       case 401:
         throw ApiException(
           statusCode: 401,
-          message:
-              decodedBody is Map<String, dynamic> &&
-                  decodedBody['message'] is String
-              ? decodedBody['message']
+          message: defaultMessage != 'Terjadi kesalahan pada server.'
+              ? defaultMessage
               : 'Sesi berakhir atau belum login (401).',
           fieldErrors: parsedFieldErrors,
         );
@@ -130,8 +137,9 @@ class ApiClient {
         if (code >= 500) {
           throw ApiException(
             statusCode: code,
-            message:
-                'Server sedang bermasalah ($code). Coba beberapa saat lagi.',
+            message: defaultMessage != 'Terjadi kesalahan pada server.'
+                ? '$defaultMessage ($code)'
+                : 'Server sedang bermasalah ($code). Coba beberapa saat lagi.',
             fieldErrors: parsedFieldErrors,
           );
         }
@@ -143,21 +151,49 @@ class ApiClient {
     }
   }
 
-  Future<dynamic> get(String path, {String? token}) async {
+  Never _rethrowNetworkError(Object error, {String timeoutLabel = 'Koneksi'}) {
+    if (error is ApiException) {
+      throw error;
+    }
+    if (error is TimeoutException) {
+      throw ApiException(
+        message:
+            '$timeoutLabel terlalu lama (timeout ${timeout.inSeconds} detik).',
+      );
+    }
+    if (error is http.ClientException) {
+      throw ApiException(
+        message: 'Tidak ada koneksi internet atau server tidak terjangkau.',
+      );
+    }
+    final raw = error.toString().toLowerCase();
+    if (raw.contains('socketexception') ||
+        raw.contains('failed host lookup') ||
+        raw.contains('connection refused') ||
+        raw.contains('network is unreachable') ||
+        raw.contains('xmlhttprequest')) {
+      throw ApiException(
+        message: 'Tidak ada koneksi internet atau server tidak terjangkau.',
+      );
+    }
+    throw ApiException(message: 'Gagal memproses permintaan: $error');
+  }
+
+  Future<dynamic> get(
+    String path, {
+    String? token,
+    Map<String, String>? queryParameters,
+  }) async {
     try {
       final response = await _httpClient
           .get(
-            _buildUri(path),
+            _buildUri(path, queryParameters: queryParameters),
             headers: _buildHeaders(token: token, isJson: false),
           )
           .timeout(timeout);
       return _handleResponse(response);
-    } on TimeoutException {
-      throw ApiException(message: 'Koneksi terlalu lama (timeout 10 detik).');
-    } on SocketException {
-      throw ApiException(
-        message: 'Tidak ada koneksi internet atau server tidak terjangkau.',
-      );
+    } catch (e) {
+      _rethrowNetworkError(e);
     }
   }
 
@@ -175,12 +211,8 @@ class ApiClient {
           )
           .timeout(timeout);
       return _handleResponse(response);
-    } on TimeoutException {
-      throw ApiException(message: 'Koneksi terlalu lama (timeout 10 detik).');
-    } on SocketException {
-      throw ApiException(
-        message: 'Tidak ada koneksi internet atau server tidak terjangkau.',
-      );
+    } catch (e) {
+      _rethrowNetworkError(e);
     }
   }
 
@@ -198,12 +230,8 @@ class ApiClient {
           )
           .timeout(timeout);
       return _handleResponse(response);
-    } on TimeoutException {
-      throw ApiException(message: 'Koneksi terlalu lama (timeout 10 detik).');
-    } on SocketException {
-      throw ApiException(
-        message: 'Tidak ada koneksi internet atau server tidak terjangkau.',
-      );
+    } catch (e) {
+      _rethrowNetworkError(e);
     }
   }
 
@@ -211,7 +239,8 @@ class ApiClient {
     String path, {
     required Map<String, String> fields,
     String? fileField,
-    String? filePath,
+    Uint8List? fileBytes,
+    String? fileName,
     String? token,
   }) async {
     try {
@@ -224,22 +253,23 @@ class ApiClient {
 
       if (fileField != null &&
           fileField.isNotEmpty &&
-          filePath != null &&
-          filePath.isNotEmpty) {
+          fileBytes != null &&
+          fileBytes.isNotEmpty) {
+        final safeName = (fileName != null && fileName.trim().isNotEmpty)
+            ? fileName.trim()
+            : 'complaint_photo.jpg';
         request.files.add(
-          await http.MultipartFile.fromPath(fileField, filePath),
+          http.MultipartFile.fromBytes(fileField, fileBytes, filename: safeName),
         );
       }
 
-      final streamedResponse = await request.send().timeout(timeout);
+      final streamedResponse = await _httpClient.send(request).timeout(
+        const Duration(seconds: 30),
+      );
       final response = await http.Response.fromStream(streamedResponse);
       return _handleResponse(response);
-    } on TimeoutException {
-      throw ApiException(message: 'Upload terlalu lama (timeout 10 detik).');
-    } on SocketException {
-      throw ApiException(
-        message: 'Tidak ada koneksi internet atau server tidak terjangkau.',
-      );
+    } catch (e) {
+      _rethrowNetworkError(e, timeoutLabel: 'Upload');
     }
   }
 }

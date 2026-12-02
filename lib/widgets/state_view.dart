@@ -3,12 +3,23 @@ import 'package:provider/provider.dart';
 
 import '../models/ui_state.dart';
 import '../providers/ui_state_provider.dart';
+import 'app_components.dart';
 
 class StateView<T> extends StatelessWidget {
   final Widget Function(T data) onData;
   final VoidCallback? onRetry;
+  final Widget? loadingWidget;
+  final String emptyTitle;
+  final String emptySubtitle;
 
-  const StateView({super.key, required this.onData, this.onRetry});
+  const StateView({
+    super.key,
+    required this.onData,
+    this.onRetry,
+    this.loadingWidget,
+    this.emptyTitle = 'Belum ada data',
+    this.emptySubtitle = 'Data akan tampil di sini setelah tersedia.',
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -18,31 +29,22 @@ class StateView<T> extends StatelessWidget {
 
         switch (state.status) {
           case UiStatus.loading:
-            return const Center(child: CircularProgressIndicator());
+            return loadingWidget ?? const ComplaintListSkeleton();
 
           case UiStatus.data:
             return onData(state.data as T);
 
           case UiStatus.empty:
-            return const Center(child: Text('Belum ada data tersedia'));
+            return EmptyStateBox(
+              icon: Icons.inbox_outlined,
+              title: emptyTitle,
+              subtitle: emptySubtitle,
+            );
 
           case UiStatus.error:
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    state.message ?? 'Terjadi kesalahan',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  if (onRetry != null)
-                    ElevatedButton(
-                      onPressed: onRetry,
-                      child: const Text('Coba Lagi'),
-                    ),
-                ],
-              ),
+            return ErrorStateBox(
+              message: state.message ?? 'Terjadi kesalahan',
+              onRetry: onRetry,
             );
         }
       },

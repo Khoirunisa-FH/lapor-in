@@ -6,6 +6,7 @@ import 'pages/home_page.dart';
 import 'pages/sarpras_home_page.dart';
 import 'providers/ui_state_provider.dart';
 import 'repositories/lapor_in_repository.dart';
+import 'theme/app_theme.dart';
 
 void main() {
   runApp(const MyApp());
@@ -68,10 +69,7 @@ class _MyAppState extends State<MyApp> {
         navigatorKey: _navigatorKey,
         title: 'LAPOR-IN',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-          useMaterial3: true,
-        ),
+        theme: AppTheme.light(),
         home: AuthGate(
           checkSessionAndResolveHome: _checkSessionAndResolveHome,
           onLogin: _handleLogin,

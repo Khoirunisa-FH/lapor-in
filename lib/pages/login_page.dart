@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../repositories/lapor_in_repository.dart';
+import '../services/api_client.dart';
+import '../theme/app_theme.dart';
+import '../widgets/app_components.dart';
 import 'home_page.dart';
+import 'sarpras_home_page.dart';
 
 class LoginPage extends StatefulWidget {
   final Future<void> Function(String nimNip, String password)? onLogin;
@@ -20,9 +24,7 @@ class _LoginPageState extends State<LoginPage> {
 
   bool _isLoading = false;
   bool _obscurePassword = true;
-
-  static const Color _navy = Color(0xFF11152F);
-  static const Color _mint = Color(0xFFF2FAF8);
+  String? _errorBanner;
 
   @override
   void dispose() {
@@ -32,9 +34,13 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _handleLogin() async {
+    if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _errorBanner = null;
+    });
 
     try {
       final nimNip = _nimNipController.text.trim();
@@ -44,16 +50,24 @@ class _LoginPageState extends State<LoginPage> {
         await widget.onLogin!(nimNip, password);
       } else {
         await _repository.login(nimNip: nimNip, password: password);
+        final role = (await _repository.getRole())?.toLowerCase() ?? '';
         if (!mounted) return;
+        final target = (role.contains('sarpras') || role.contains('admin'))
+            ? const SarprasHomePage()
+            : const HomePage();
         Navigator.of(
           context,
-        ).pushReplacement(MaterialPageRoute(builder: (_) => const HomePage()));
+        ).pushReplacement(MaterialPageRoute(builder: (_) => target));
       }
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _errorBanner = e.message);
+      AppSnackbar.show(context, e.message, isError: true);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.toString())));
+      final msg = e.toString();
+      setState(() => _errorBanner = msg);
+      AppSnackbar.show(context, msg, isError: true);
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -61,38 +75,15 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  InputDecoration _inputDecoration({required String hint, Widget? suffixIcon}) {
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: const TextStyle(fontSize: 11, color: Color(0xFFB5BCC5)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      suffixIcon: suffixIcon,
-      suffixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: Color(0xFFE7ECEF)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: Color(0xFFE7ECEF)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
-        borderSide: const BorderSide(color: _navy, width: 1.2),
-      ),
-      errorStyle: const TextStyle(fontSize: 10),
-    );
-  }
-
   Widget _fieldLabel(String text) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         text,
         style: const TextStyle(
-          fontSize: 11,
+          fontSize: 13,
           fontWeight: FontWeight.w600,
-          color: _navy,
+          color: AppColors.ink,
         ),
       ),
     );
@@ -101,140 +92,224 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _mint,
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 360),
-              child: Card(
-                color: Colors.white,
-                elevation: 1,
-                shadowColor: Colors.black12,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: Color(0xFFF0F2F3)),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text(
-                          'LAPOR-IN',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.bold,
-                            color: _navy,
-                          ),
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: AppColors.ink,
+                          borderRadius: BorderRadius.circular(13),
                         ),
-                        const SizedBox(height: 5),
-                        const Text(
-                          'Layanan Pengaduan\nInfrastruktur Kampus',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 10,
-                            height: 1.4,
-                            color: Color(0xFF7B8490),
-                          ),
+                        child: const Icon(
+                          Icons.campaign_rounded,
+                          color: AppColors.lime,
+                          size: 24,
                         ),
-                        const SizedBox(height: 24),
-                        _fieldLabel('NIM / NIP'),
-                        TextFormField(
-                          controller: _nimNipController,
-                          keyboardType: TextInputType.text,
-                          style: const TextStyle(fontSize: 12),
-                          decoration: _inputDecoration(
-                            hint: 'Masukkan NIM / NIP',
-                          ),
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty) {
-                              return 'NIM / NIP wajib diisi';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        _fieldLabel('Kata Sandi'),
-                        TextFormField(
-                          controller: _passwordController,
-                          obscureText: _obscurePassword,
-                          style: const TextStyle(fontSize: 12),
-                          decoration: _inputDecoration(
-                            hint: 'Masukkan kata sandi',
-                            suffixIcon: IconButton(
-                              padding: EdgeInsets.zero,
-                              iconSize: 17,
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                                color: const Color(0xFF7B8490),
-                              ),
-                              onPressed: () {
-                                setState(() {
-                                  _obscurePassword = !_obscurePassword;
-                                });
-                              },
+                      ),
+                      const SizedBox(width: 12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'LAPOR-IN',
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.ink,
+                              letterSpacing: -0.6,
                             ),
                           ),
-                          validator: (value) {
-                            if (value == null || value.isEmpty) {
-                              return 'Kata sandi wajib diisi';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 20),
-                        SizedBox(
-                          height: 42,
-                          child: ElevatedButton(
+                          Text(
+                            'Campus Facility Desk',
+                            style: AppTheme.monoStyle.copyWith(
+                              fontSize: 11,
+                              color: AppColors.inkMuted,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 28),
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text(
+                            'Masuk ke Portal',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.ink,
+                              letterSpacing: -0.4,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Laporkan kendala fasilitas kampus lebih cepat dan pantau progres perbaikannya.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.45,
+                              color: AppColors.inkMuted,
+                            ),
+                          ),
+                          if (_errorBanner != null) ...[
+                            const SizedBox(height: 16),
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AppColors.roseBg,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: AppColors.roseBorder,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.error_outline_rounded,
+                                    size: 18,
+                                    color: AppColors.roseText,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      _errorBanner!,
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        color: AppColors.roseText,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 22),
+                          _fieldLabel('NIM / NIP'),
+                          TextFormField(
+                            controller: _nimNipController,
+                            enabled: !_isLoading,
+                            keyboardType: TextInputType.text,
+                            textInputAction: TextInputAction.next,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.ink,
+                            ),
+                            decoration: const InputDecoration(
+                              hintText: 'Contoh: 2320506024 atau SRP001',
+                              prefixIcon: Icon(
+                                Icons.badge_outlined,
+                                size: 20,
+                                color: AppColors.inkMuted,
+                              ),
+                            ),
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return 'NIM / NIP wajib diisi';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          _fieldLabel('Kata Sandi'),
+                          TextFormField(
+                            controller: _passwordController,
+                            enabled: !_isLoading,
+                            obscureText: _obscurePassword,
+                            textInputAction: TextInputAction.done,
+                            onFieldSubmitted: (_) => _handleLogin(),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.ink,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: 'Masukkan kata sandi',
+                              prefixIcon: const Icon(
+                                Icons.lock_outline_rounded,
+                                size: 20,
+                                color: AppColors.inkMuted,
+                              ),
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                  size: 20,
+                                  color: AppColors.inkMuted,
+                                ),
+                                onPressed: () {
+                                  setState(() {
+                                    _obscurePassword = !_obscurePassword;
+                                  });
+                                },
+                              ),
+                            ),
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Kata sandi wajib diisi';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 22),
+                          ElevatedButton(
                             onPressed: _isLoading ? null : _handleLogin,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: _navy,
+                              backgroundColor: AppColors.cobalt,
                               foregroundColor: Colors.white,
-                              disabledBackgroundColor: _navy,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              elevation: 0,
+                              disabledBackgroundColor: AppColors.cobalt
+                                  .withValues(alpha: 0.65),
                             ),
                             child: _isLoading
                                 ? const SizedBox(
-                                    width: 17,
-                                    height: 17,
+                                    width: 20,
+                                    height: 20,
                                     child: CircularProgressIndicator(
-                                      strokeWidth: 2,
+                                      strokeWidth: 2.2,
                                       color: Colors.white,
                                     ),
                                   )
-                                : const Text(
-                                    'Masuk ke Akun',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
+                                : const Text('Masuk ke Akun'),
                           ),
-                        ),
-                        const SizedBox(height: 20),
-                        const Text(
-                          'Gunakan Akun SSO Akademik Kampus',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 9,
-                            color: Color(0xFF929AA3),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'Gunakan akun SSO Akademik Kampus atau akun petugas Sarpras',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.inkMuted,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
