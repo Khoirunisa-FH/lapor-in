@@ -143,4 +143,85 @@ void main() {
       );
     },
   );
+
+  test(
+    'LaporInRepository.createFacility mengirim payload valid, headers, dan menangani 422/403',
+    () async {
+      int callCount = 0;
+      final mockClient = MockClient((request) async {
+        callCount++;
+        expect(request.url.path.endsWith('/facilities'), isTrue);
+        expect(request.method, 'POST');
+        expect(request.headers['Accept'], 'application/json');
+        expect(request.headers['Authorization'], 'Bearer tok-sarpras');
+
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        if (callCount == 1) {
+          expect(body['code'], 'GD-C-301');
+          expect(body['name'], 'Gedung C - Ruang 301');
+          expect(body['location'], 'Lantai 3');
+          expect(body['is_vital'], isTrue);
+          return http.Response(
+            jsonEncode({
+              'data': {
+                'id': 3,
+                'code': 'GD-C-301',
+                'name': 'Gedung C - Ruang 301',
+                'location': 'Lantai 3',
+                'is_vital': true,
+              },
+            }),
+            201,
+          );
+        }
+        if (callCount == 2) {
+          return http.Response(
+            jsonEncode({
+              'message': 'The code has already been taken.',
+              'errors': {
+                'code': ['The code has already been taken.'],
+              },
+            }),
+            422,
+          );
+        }
+        return http.Response(
+          jsonEncode({'message': 'Akses ditolak.'}),
+          403,
+        );
+      });
+
+      final repo = LaporInRepository(apiClient: ApiClient(httpClient: mockClient));
+      await repo.saveToken('tok-sarpras');
+
+      final created = await repo.createFacility(
+        code: 'GD-C-301',
+        name: 'Gedung C - Ruang 301',
+        location: 'Lantai 3',
+        isVital: true,
+      );
+      expect(created['id'], 3);
+      expect(created['code'], 'GD-C-301');
+
+      await expectLater(
+        () => repo.createFacility(code: 'GD-C-301', name: 'Duplikat'),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.statusCode, 'statusCode', 422)
+              .having(
+                (e) => e.fieldErrors?['code']?.first,
+                'code error',
+                'The code has already been taken.',
+              ),
+        ),
+      );
+
+      await expectLater(
+        () => repo.createFacility(code: 'GD-D-101', name: 'Lab D'),
+        throwsA(
+          isA<ApiException>().having((e) => e.statusCode, 'statusCode', 403),
+        ),
+      );
+    },
+  );
 }

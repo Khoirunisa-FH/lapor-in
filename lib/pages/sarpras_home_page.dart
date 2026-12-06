@@ -19,6 +19,8 @@ class SarprasHomePage extends StatefulWidget {
 class _SarprasHomePageState extends State<SarprasHomePage> {
   final LaporInRepository _repository = LaporInRepository();
   final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _facilitySearchController =
+      TextEditingController();
 
   int _selectedTab = 0;
   UserProfile? _profile;
@@ -29,6 +31,12 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
   String? _error;
   String _selectedStatus = 'Semua';
   String _searchQuery = '';
+
+  List<dynamic> _facilities = [];
+  bool _loadingFacilities = false;
+  String? _facilitiesError;
+  String _facilitySearchQuery = '';
+  String _facilityFilterMode = 'Semua';
 
   int _reportMonth = DateTime.now().month;
   int _reportYear = DateTime.now().year;
@@ -49,11 +57,13 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
     super.initState();
     _loadProfile();
     _loadAllComplaints();
+    _loadFacilities();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _facilitySearchController.dispose();
     super.dispose();
   }
 
@@ -84,6 +94,349 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
         _error = e.toString();
         _isLoading = false;
       });
+    }
+  }
+
+  Future<void> _loadFacilities({bool forceRefresh = false}) async {
+    setState(() {
+      _loadingFacilities = _facilities.isEmpty || forceRefresh;
+      _facilitiesError = null;
+    });
+
+    try {
+      final data = await _repository.getFacilities(forceRefresh: forceRefresh);
+      if (!mounted) return;
+      setState(() {
+        _facilities = data;
+        _loadingFacilities = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _facilitiesError = e.toString();
+        _loadingFacilities = false;
+      });
+    }
+  }
+
+  List<Map<String, dynamic>> get _filteredFacilities {
+    final query = _facilitySearchQuery.trim().toLowerCase();
+    return _facilities
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where((item) {
+          final isVital = item['is_vital'] == true;
+          if (_facilityFilterMode == 'Vital' && !isVital) return false;
+          if (_facilityFilterMode == 'Umum' && isVital) return false;
+
+          if (query.isEmpty) return true;
+          final code = (item['code']?.toString() ?? '').toLowerCase();
+          final name = (item['name']?.toString() ?? '').toLowerCase();
+          final location = (item['location']?.toString() ?? '').toLowerCase();
+          return code.contains(query) ||
+              name.contains(query) ||
+              location.contains(query);
+        })
+        .toList();
+  }
+
+  Future<void> _openCreateFacilitySheet() async {
+    final formKey = GlobalKey<FormState>();
+    final codeController = TextEditingController();
+    final nameController = TextEditingController();
+    final locationController = TextEditingController();
+
+    bool isVital = false;
+    bool isSaving = false;
+    String? generalError;
+    Map<String, String> fieldErrors = {};
+
+    final bool? created = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            Future<void> submit() async {
+              if (isSaving) return;
+              setSheetState(() {
+                generalError = null;
+                fieldErrors = {};
+              });
+              if (!(formKey.currentState?.validate() ?? false)) return;
+
+              setSheetState(() => isSaving = true);
+              try {
+                await _repository.createFacility(
+                  code: codeController.text,
+                  name: nameController.text,
+                  location: locationController.text,
+                  isVital: isVital,
+                );
+                if (!ctx.mounted) return;
+                Navigator.of(ctx).pop(true);
+              } on ApiException catch (e) {
+                if (!ctx.mounted) return;
+                final parsed = <String, String>{};
+                e.fieldErrors?.forEach((key, value) {
+                  if (value.isNotEmpty) parsed[key] = value.first;
+                });
+                setSheetState(() {
+                  isSaving = false;
+                  fieldErrors = parsed;
+                  generalError = parsed.isEmpty
+                      ? e.message
+                      : 'Periksa kembali isian yang ditandai merah.';
+                });
+              } catch (e) {
+                if (!ctx.mounted) return;
+                setSheetState(() {
+                  isSaving = false;
+                  generalError = e.toString();
+                });
+              }
+            }
+
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                MediaQuery.of(ctx).viewInsets.bottom + 24,
+              ),
+              child: SingleChildScrollView(
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: AppColors.borderStrong,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      const Text(
+                        'Tambah Fasilitas Baru',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.ink,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Fasilitas baru akan langsung tersedia di pilihan pengaduan mahasiswa.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.inkMuted,
+                        ),
+                      ),
+                      if (generalError != null) ...[
+                        const SizedBox(height: 14),
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.roseBg,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.roseBorder),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.error_outline_rounded,
+                                size: 18,
+                                color: AppColors.roseText,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  generalError!,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.roseText,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 18),
+                      TextFormField(
+                        controller: codeController,
+                        enabled: !isSaving,
+                        textCapitalization: TextCapitalization.characters,
+                        textInputAction: TextInputAction.next,
+                        decoration: InputDecoration(
+                          labelText: 'Kode Fasilitas',
+                          hintText: 'Contoh: GD-C-301',
+                          prefixIcon: const Icon(
+                            Icons.qr_code_2_rounded,
+                            size: 20,
+                            color: AppColors.inkMuted,
+                          ),
+                          errorText: fieldErrors['code'],
+                        ),
+                        onChanged: (_) {
+                          if (fieldErrors.containsKey('code')) {
+                            setSheetState(() => fieldErrors.remove('code'));
+                          }
+                        },
+                        validator: (val) {
+                          if (val == null || val.trim().isEmpty) {
+                            return 'Kode fasilitas wajib diisi';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: nameController,
+                        enabled: !isSaving,
+                        textInputAction: TextInputAction.next,
+                        decoration: InputDecoration(
+                          labelText: 'Nama Fasilitas / Ruangan',
+                          hintText: 'Contoh: Gedung C - Ruang Kuliah 301',
+                          prefixIcon: const Icon(
+                            Icons.apartment_rounded,
+                            size: 20,
+                            color: AppColors.inkMuted,
+                          ),
+                          errorText: fieldErrors['name'],
+                        ),
+                        onChanged: (_) {
+                          if (fieldErrors.containsKey('name')) {
+                            setSheetState(() => fieldErrors.remove('name'));
+                          }
+                        },
+                        validator: (val) {
+                          if (val == null || val.trim().isEmpty) {
+                            return 'Nama fasilitas wajib diisi';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: locationController,
+                        enabled: !isSaving,
+                        textInputAction: TextInputAction.done,
+                        decoration: InputDecoration(
+                          labelText: 'Lokasi / Gedung (Opsional)',
+                          hintText: 'Contoh: Lantai 3 Sayap Barat',
+                          prefixIcon: const Icon(
+                            Icons.location_on_outlined,
+                            size: 20,
+                            color: AppColors.inkMuted,
+                          ),
+                          errorText: fieldErrors['location'],
+                        ),
+                        onChanged: (_) {
+                          if (fieldErrors.containsKey('location')) {
+                            setSheetState(() => fieldErrors.remove('location'));
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceSubtle,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: SwitchListTile.adaptive(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 4,
+                          ),
+                          activeTrackColor: AppColors.coral,
+                          value: isVital,
+                          onChanged: isSaving
+                              ? null
+                              : (val) => setSheetState(() => isVital = val),
+                          title: const Text(
+                            'Fasilitas Vital',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                          subtitle: const Text(
+                            'Pengaduan pada fasilitas vital otomatis mendapat prioritas tinggi.',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.inkMuted,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: isSaving
+                                  ? null
+                                  : () => Navigator.pop(ctx, false),
+                              child: const Text('Batal'),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.cobalt,
+                              ),
+                              onPressed: isSaving ? null : submit,
+                              child: isSaving
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Text('Simpan Fasilitas'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    codeController.dispose();
+    nameController.dispose();
+    locationController.dispose();
+
+    if (created == true && mounted) {
+      AppSnackbar.show(
+        context,
+        'Fasilitas baru berhasil ditambahkan.',
+        isSuccess: true,
+      );
+      await _loadFacilities(forceRefresh: true);
     }
   }
 
@@ -457,6 +810,8 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
               onPressed: () {
                 if (_selectedTab == 0) {
                   _loadAllComplaints(forceRefresh: true);
+                } else if (_selectedTab == 1) {
+                  _loadFacilities(forceRefresh: true);
                 } else {
                   _loadMonthlyReport();
                 }
@@ -490,8 +845,28 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
       ),
       body: IndexedStack(
         index: _selectedTab,
-        children: [_buildTicketsTab(), _buildMonthlyReportTab()],
+        children: [
+          _buildTicketsTab(),
+          _buildFacilitiesTab(),
+          _buildMonthlyReportTab(),
+        ],
       ),
+      floatingActionButton: _selectedTab == 1
+          ? FloatingActionButton.extended(
+              onPressed: _openCreateFacilitySheet,
+              backgroundColor: AppColors.cobalt,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text(
+                'Tambah Fasilitas',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            )
+          : null,
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           color: AppColors.surface,
@@ -505,7 +880,9 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
           selectedIndex: _selectedTab,
           onDestinationSelected: (index) {
             setState(() => _selectedTab = index);
-            if (index == 1 && _reportData == null && !_loadingReport) {
+            if (index == 1 && _facilities.isEmpty && !_loadingFacilities) {
+              _loadFacilities();
+            } else if (index == 2 && _reportData == null && !_loadingReport) {
               _loadMonthlyReport();
             }
           },
@@ -516,12 +893,20 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
               label: 'Tiket Masuk',
             ),
             NavigationDestination(
+              icon: Icon(Icons.apartment_outlined, color: AppColors.inkMuted),
+              selectedIcon: Icon(
+                Icons.apartment_rounded,
+                color: AppColors.cobalt,
+              ),
+              label: 'Fasilitas',
+            ),
+            NavigationDestination(
               icon: Icon(Icons.bar_chart_outlined, color: AppColors.inkMuted),
               selectedIcon: Icon(
                 Icons.bar_chart_rounded,
                 color: AppColors.cobalt,
               ),
-              label: 'Laporan Bulanan',
+              label: 'Laporan',
             ),
           ],
         ),
@@ -709,6 +1094,298 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
                               fontWeight: FontWeight.w800,
                             ),
                           ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFacilitiesTab() {
+    final filtered = _filteredFacilities;
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Manajemen Fasilitas',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.ink,
+                            letterSpacing: -0.4,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Tambahkan gedung atau ruang baru ke daftar aktif',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.inkMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Text(
+                      '${_facilities.length} lokasi',
+                      style: AppTheme.tabularNumber.copyWith(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _facilitySearchController,
+                onChanged: (value) =>
+                    setState(() => _facilitySearchQuery = value),
+                decoration: InputDecoration(
+                  hintText: 'Cari kode, nama fasilitas, atau lokasi...',
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    size: 20,
+                    color: AppColors.inkMuted,
+                  ),
+                  suffixIcon: _facilitySearchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          onPressed: () {
+                            _facilitySearchController.clear();
+                            setState(() => _facilitySearchQuery = '');
+                          },
+                        )
+                      : null,
+                ),
+              ),
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: ['Semua', 'Vital', 'Umum'].map((mode) {
+                    final selected = _facilityFilterMode == mode;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(mode),
+                        selected: selected,
+                        showCheckmark: false,
+                        onSelected: (_) =>
+                            setState(() => _facilityFilterMode = mode),
+                        selectedColor: AppColors.ink,
+                        backgroundColor: AppColors.surface,
+                        labelStyle: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: selected
+                              ? Colors.white
+                              : AppColors.inkSecondary,
+                        ),
+                        side: BorderSide(
+                          color: selected ? AppColors.ink : AppColors.border,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _loadingFacilities
+              ? const FacilityListSkeleton()
+              : _facilitiesError != null && _facilities.isEmpty
+              ? ErrorStateBox(
+                  message: _facilitiesError!,
+                  onRetry: () => _loadFacilities(forceRefresh: true),
+                )
+              : filtered.isEmpty
+              ? EmptyStateBox(
+                  icon: Icons.apartment_outlined,
+                  title:
+                      _facilitySearchQuery.isNotEmpty ||
+                          _facilityFilterMode != 'Semua'
+                      ? 'Fasilitas tidak ditemukan'
+                      : 'Belum ada fasilitas terdaftar',
+                  subtitle:
+                      _facilitySearchQuery.isNotEmpty ||
+                          _facilityFilterMode != 'Semua'
+                      ? 'Coba ubah kata kunci pencarian atau filter kategori.'
+                      : 'Tambahkan fasilitas kampus pertama agar mahasiswa bisa memilih lokasi pengaduan.',
+                  actionLabel:
+                      _facilitySearchQuery.isNotEmpty ||
+                          _facilityFilterMode != 'Semua'
+                      ? 'Reset Filter'
+                      : 'Tambah Fasilitas',
+                  onAction: () {
+                    if (_facilitySearchQuery.isNotEmpty ||
+                        _facilityFilterMode != 'Semua') {
+                      _facilitySearchController.clear();
+                      setState(() {
+                        _facilitySearchQuery = '';
+                        _facilityFilterMode = 'Semua';
+                      });
+                    } else {
+                      _openCreateFacilitySheet();
+                    }
+                  },
+                )
+              : RefreshIndicator(
+                  onRefresh: () => _loadFacilities(forceRefresh: true),
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final item = filtered[index];
+                      final id = item['id']?.toString() ?? '-';
+                      final code = item['code']?.toString() ?? 'FAC-$id';
+                      final name =
+                          item['name']?.toString() ??
+                          item['nama_fasilitas']?.toString() ??
+                          'Fasilitas #$id';
+                      final location =
+                          item['location']?.toString() ??
+                          item['lokasi']?.toString() ??
+                          '';
+                      final isVital = item['is_vital'] == true;
+
+                      return Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 46,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                color: isVital
+                                    ? AppColors.coralSoft
+                                    : AppColors.cobaltSoft,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Icon(
+                                isVital
+                                    ? Icons.priority_high_rounded
+                                    : Icons.meeting_room_outlined,
+                                color: isVital
+                                    ? AppColors.coral
+                                    : AppColors.cobalt,
+                                size: 22,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 7,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.bgWarm,
+                                          borderRadius: BorderRadius.circular(
+                                            7,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          code,
+                                          style: AppTheme.monoStyle.copyWith(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.inkSecondary,
+                                          ),
+                                        ),
+                                      ),
+                                      if (isVital)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.coralSoft,
+                                            borderRadius: BorderRadius.circular(
+                                              7,
+                                            ),
+                                          ),
+                                          child: const Text(
+                                            'Vital',
+                                            style: TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.coral,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    name,
+                                    style: const TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.ink,
+                                      height: 1.25,
+                                    ),
+                                  ),
+                                  if (location.isNotEmpty) ...[
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      location,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.inkMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       );
                     },

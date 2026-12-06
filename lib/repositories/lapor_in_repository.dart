@@ -285,6 +285,36 @@ class LaporInRepository {
     }
   }
 
+  Future<Map<String, dynamic>> createFacility({
+    required String code,
+    required String name,
+    String? location,
+    bool isVital = false,
+  }) async {
+    final String? token = await getToken();
+    final Map<String, dynamic> body = {
+      'code': code.trim(),
+      'name': name.trim(),
+      'is_vital': isVital,
+    };
+    if (location != null && location.trim().isNotEmpty) {
+      body['location'] = location.trim();
+    }
+
+    final dynamic response = await _apiClient.post(
+      '/facilities',
+      token: token,
+      body: body,
+    );
+    final created = _extractObject(response);
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_facilitiesCacheKey);
+    await prefs.remove(_facilitiesCacheTimeKey);
+
+    return created;
+  }
+
   Future<List<dynamic>> getMyComplaints({bool forceRefresh = false}) async {
     final prefs = await SharedPreferences.getInstance();
 
