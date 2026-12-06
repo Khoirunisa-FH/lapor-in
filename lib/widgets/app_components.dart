@@ -1,6 +1,11 @@
+import 'dart:async';
+import 'dart:ui' show PathMetric;
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+
+String complaintHeroTag(String complaintId) => 'complaint-photo-$complaintId';
 
 class AppFormatters {
   static String normalizeStatus(String? raw) {
@@ -20,28 +25,7 @@ class AppFormatters {
   static String categoryLabel(String? raw) {
     final c = (raw ?? '').trim();
     if (c.isEmpty) return 'Umum';
-    switch (c.toLowerCase()) {
-      case 'ac':
-        return 'AC / Pendingin';
-      case 'kelistrikan':
-        return 'Kelistrikan';
-      case 'proyektor':
-        return 'Proyektor';
-      case 'sipil':
-        return 'Sipil';
-      case 'jaringan':
-        return 'Jaringan';
-      case 'fasilitas':
-        return 'Fasilitas';
-      case 'kebersihan':
-        return 'Kebersihan';
-      case 'keamanan':
-        return 'Keamanan';
-      case 'akademik':
-        return 'Akademik';
-      default:
-        return c[0].toUpperCase() + c.substring(1).toLowerCase();
-    }
+    return c[0].toUpperCase() + c.substring(1).toLowerCase();
   }
 
   static String formatDateTime(String? isoString) {
@@ -68,7 +52,7 @@ class AppFormatters {
     final yyyy = local.year;
     final hh = local.hour.toString().padLeft(2, '0');
     final min = local.minute.toString().padLeft(2, '0');
-    return '$dd $mm $yyyy, $hh:$min';
+    return '$dd $mm $yyyy • $hh:$min';
   }
 
   static String formatShortSyncTime(DateTime? time) {
@@ -91,10 +75,10 @@ class AppSnackbar {
   }) {
     if (!context.mounted) return;
     final Color bg = isError
-        ? AppColors.roseText
+        ? AppColors.rejectedText
         : isSuccess
-        ? AppColors.emeraldText
-        : AppColors.obsidian;
+        ? AppColors.accentGreen
+        : AppColors.primary;
     final IconData icon = isError
         ? Icons.error_outline_rounded
         : isSuccess
@@ -119,7 +103,7 @@ class AppSnackbar {
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
@@ -130,77 +114,283 @@ class AppSnackbar {
   }
 }
 
-class StatusPill extends StatelessWidget {
+/// Tactile press micro-interaction: scales smoothly to 0.97x on touch/click.
+class ScaleTapWrapper extends StatefulWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  final double pressedScale;
+  final Duration duration;
+  final BorderRadius? borderRadius;
+
+  const ScaleTapWrapper({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.pressedScale = 0.97,
+    this.duration = AppMotion.fast,
+    this.borderRadius,
+  });
+
+  @override
+  State<ScaleTapWrapper> createState() => _ScaleTapWrapperState();
+}
+
+class _ScaleTapWrapperState extends State<ScaleTapWrapper> {
+  bool _isPressed = false;
+
+  void _setPressed(bool value) {
+    if (widget.onTap == null) return;
+    if (_isPressed != value) {
+      setState(() => _isPressed = value);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onTap != null;
+    return MouseRegion(
+      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: enabled ? (_) => _setPressed(true) : null,
+        onTapUp: enabled ? (_) => _setPressed(false) : null,
+        onTapCancel: enabled ? () => _setPressed(false) : null,
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: _isPressed ? widget.pressedScale : 1.0,
+          duration: widget.duration,
+          curve: AppMotion.easeOut,
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Staggered fade + 12px upward slide entrance (40ms per item on initial load).
+class StaggeredEntrance extends StatefulWidget {
+  final int index;
+  final Widget child;
+  final Duration duration;
+
+  const StaggeredEntrance({
+    super.key,
+    required this.index,
+    required this.child,
+    this.duration = const Duration(milliseconds: 260),
+  });
+
+  @override
+  State<StaggeredEntrance> createState() => _StaggeredEntranceState();
+}
+
+class _StaggeredEntranceState extends State<StaggeredEntrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _opacity;
+  late final Animation<Offset> _offset;
+  Timer? _delayTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: widget.duration);
+    final curved = CurvedAnimation(
+      parent: _controller,
+      curve: AppMotion.easeOut,
+    );
+    _opacity = Tween<double>(begin: 0, end: 1).animate(curved);
+    _offset = Tween<Offset>(
+      begin: const Offset(0, 12),
+      end: Offset.zero,
+    ).animate(curved);
+
+    final delayMs = (widget.index.clamp(0, 8)) * 40;
+    if (delayMs == 0) {
+      _controller.forward();
+    } else {
+      _delayTimer = Timer(Duration(milliseconds: delayMs), () {
+        if (mounted) _controller.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _delayTimer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (context, child) {
+        return Opacity(
+          opacity: _opacity.value,
+          child: Transform.translate(offset: _offset.value, child: child),
+        );
+      },
+    );
+  }
+}
+
+/// Fixed-height tactile primary button with integrated loading spinner.
+class AppPrimaryButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+  final bool isLoading;
+  final IconData? icon;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final double height;
+  final bool fullWidth;
+
+  const AppPrimaryButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.isLoading = false,
+    this.icon,
+    this.backgroundColor = AppColors.primary,
+    this.foregroundColor = Colors.white,
+    this.height = 48,
+    this.fullWidth = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bool enabled = onPressed != null && !isLoading;
+
+    final Widget buttonSurface = AnimatedContainer(
+      duration: AppMotion.medium,
+      curve: AppMotion.easeOut,
+      height: height,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      decoration: BoxDecoration(
+        color: enabled
+            ? backgroundColor
+            : isLoading
+            ? backgroundColor.withValues(alpha: 0.85)
+            : AppColors.borderStrong,
+        borderRadius: BorderRadius.circular(AppRadius.control),
+      ),
+      alignment: Alignment.center,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 180),
+        switchInCurve: AppMotion.easeOut,
+        switchOutCurve: AppMotion.easeOut,
+        child: isLoading
+            ? SizedBox(
+                key: const ValueKey('loading'),
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.2,
+                  color: foregroundColor,
+                ),
+              )
+            : Row(
+                key: const ValueKey('label'),
+                mainAxisSize: fullWidth ? MainAxisSize.max : MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 18, color: foregroundColor),
+                    const SizedBox(width: 8),
+                  ],
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: foregroundColor,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.1,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
+
+    return ScaleTapWrapper(
+      onTap: enabled ? onPressed : null,
+      child: fullWidth
+          ? SizedBox(width: double.infinity, child: buttonSurface)
+          : buttonSurface,
+    );
+  }
+}
+
+/// High-contrast semantic status badge scannable in < 0.5s.
+class StatusBadge extends StatelessWidget {
   final String status;
   final bool compact;
-  final bool uppercase;
 
-  const StatusPill({
-    super.key,
-    required this.status,
-    this.compact = false,
-    this.uppercase = false,
-  });
+  const StatusBadge({super.key, required this.status, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
     final normalized = AppFormatters.normalizeStatus(status);
     late final Color bg;
-    late final Color text;
     late final Color border;
-    late final IconData icon;
+    late final Color text;
 
     switch (normalized) {
       case 'Diproses':
-        bg = AppColors.cobaltSoft;
-        text = AppColors.cobalt;
-        border = AppColors.cobaltBorder;
-        icon = Icons.autorenew_rounded;
+        bg = AppColors.progressBg;
+        border = AppColors.progressBorder;
+        text = AppColors.progressText;
         break;
       case 'Selesai':
-        bg = AppColors.emeraldBg;
-        text = AppColors.emeraldText;
-        border = AppColors.emeraldBorder;
-        icon = Icons.check_circle_rounded;
+        bg = AppColors.resolvedBg;
+        border = AppColors.resolvedBorder;
+        text = AppColors.resolvedText;
         break;
       case 'Ditolak':
-        bg = AppColors.roseBg;
-        text = AppColors.roseText;
-        border = AppColors.roseBorder;
-        icon = Icons.cancel_rounded;
+        bg = AppColors.rejectedBg;
+        border = AppColors.rejectedBorder;
+        text = AppColors.rejectedText;
         break;
       default:
-        bg = AppColors.amberBg;
-        text = AppColors.amberText;
-        border = AppColors.amberBorder;
-        icon = Icons.schedule_rounded;
+        bg = AppColors.pendingBg;
+        border = AppColors.pendingBorder;
+        text = AppColors.pendingText;
         break;
     }
 
-    final label = uppercase ? normalized.toUpperCase() : normalized;
-
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: compact ? 8 : 10,
-        vertical: compact ? 3.5 : 5,
+        horizontal: compact ? 9 : 11,
+        vertical: compact ? 4 : 5,
       ),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(compact ? 7 : 999),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
         border: Border.all(color: border, width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: compact ? 11.5 : 13, color: text),
-          const SizedBox(width: 4.5),
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: text, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
           Text(
-            label,
+            normalized,
             style: TextStyle(
               color: text,
-              fontSize: compact ? 10.5 : 12,
-              fontWeight: FontWeight.w800,
-              letterSpacing: uppercase ? 0.5 : -0.1,
+              fontSize: compact ? 11.5 : 12,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.1,
             ),
           ),
         ],
@@ -209,45 +399,41 @@ class StatusPill extends StatelessWidget {
   }
 }
 
+/// Backward-compatible alias for StatusBadge.
+typedef StatusPill = StatusBadge;
+
 class PriorityPill extends StatelessWidget {
   final String? priority;
-  final bool compact;
 
-  const PriorityPill({super.key, this.priority, this.compact = false});
+  const PriorityPill({super.key, this.priority});
 
   @override
   Widget build(BuildContext context) {
     final isHigh = (priority ?? '').toLowerCase() == 'high';
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 8 : 9,
-        vertical: compact ? 3.5 : 4.5,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: isHigh ? AppColors.coralSoft : AppColors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(compact ? 7 : 9),
+        color: isHigh ? AppColors.pendingBg : AppColors.secondaryFill,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
         border: Border.all(
-          color: isHigh ? AppColors.coralBorder : AppColors.border,
+          color: isHigh ? AppColors.pendingBorder : AppColors.border,
         ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            isHigh ? Icons.bolt_rounded : Icons.low_priority_rounded,
-            size: compact ? 12 : 13,
-            color: isHigh ? AppColors.coral : AppColors.inkMuted,
+            isHigh ? Icons.bolt_rounded : Icons.remove_rounded,
+            size: 13,
+            color: isHigh ? AppColors.pendingText : AppColors.inkSecondary,
           ),
-          const SizedBox(width: 3.5),
+          const SizedBox(width: 3),
           Text(
-            isHigh
-                ? (compact ? 'PRIORITAS TINGGI' : 'Prioritas Tinggi')
-                : 'Normal',
+            isHigh ? 'Prioritas Tinggi' : 'Normal',
             style: TextStyle(
-              fontSize: compact ? 10 : 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: isHigh && compact ? 0.4 : 0,
-              color: isHigh ? AppColors.coral : AppColors.inkMuted,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: isHigh ? AppColors.pendingText : AppColors.inkSecondary,
             ),
           ),
         ],
@@ -256,6 +442,156 @@ class PriorityPill extends StatelessWidget {
   }
 }
 
+/// Tactile animated horizontal filter chip with optional tabular count.
+class AnimatedFilterPill extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final int? count;
+
+  const AnimatedFilterPill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.count,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTapWrapper(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: AppMotion.medium,
+        curve: AppMotion.easeOut,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary : AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          border: Border.all(
+            color: selected ? AppColors.primary : AppColors.border,
+            width: 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: selected ? Colors.white : AppColors.inkSecondary,
+              ),
+            ),
+            if (count != null) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? Colors.white.withValues(alpha: 0.18)
+                      : AppColors.secondaryFill,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Text(
+                  '$count',
+                  style: AppTypography.tabular.copyWith(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? Colors.white : AppColors.inkSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Crisp KPI metric card with tabular numerals and semantic dot.
+class KpiMetricTile extends StatelessWidget {
+  final String label;
+  final int count;
+  final Color dotColor;
+  final VoidCallback? onTap;
+  final bool isSelected;
+
+  const KpiMetricTile({
+    super.key,
+    required this.label,
+    required this.count,
+    required this.dotColor,
+    this.onTap,
+    this.isSelected = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: ScaleTapWrapper(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: AppMotion.medium,
+          curve: AppMotion.easeOut,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.primarySoft : AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(
+              color: isSelected ? AppColors.primary : AppColors.border,
+              width: 1,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: dotColor,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.inkSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '$count',
+                style: AppTypography.tabular.copyWith(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink,
+                  letterSpacing: -0.4,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 60fps sweeping gradient shimmer block for realistic skeleton loading.
 class ShimmerBlock extends StatefulWidget {
   final double? width;
   final double height;
@@ -281,8 +617,8 @@ class _ShimmerBlockState extends State<ShimmerBlock>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1100),
-    )..repeat(reverse: true);
+      duration: const Duration(milliseconds: 1250),
+    )..repeat();
   }
 
   @override
@@ -296,17 +632,21 @@ class _ShimmerBlockState extends State<ShimmerBlock>
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
-        final color = Color.lerp(
-          AppColors.bgWarm,
-          AppColors.borderSoft,
-          _controller.value,
-        );
+        final double slide = (_controller.value * 2) - 1;
         return Container(
           width: widget.width,
           height: widget.height,
           decoration: BoxDecoration(
-            color: color,
             borderRadius: BorderRadius.circular(widget.radius),
+            gradient: LinearGradient(
+              begin: Alignment(-1.2 + slide, 0),
+              end: Alignment(0.8 + slide, 0),
+              colors: const [
+                Color(0xFFDDE6FA),
+                Color(0xFFF2F6FF),
+                Color(0xFFDDE6FA),
+              ],
+            ),
           ),
         );
       },
@@ -329,38 +669,28 @@ class ComplaintListSkeleton extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         return Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.card),
             border: Border.all(color: AppColors.border),
-            boxShadow: AppShadows.cardSoft,
           ),
-          child: Row(
+          child: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ShimmerBlock(width: 110, height: 14, radius: 6),
-                    SizedBox(height: 10),
-                    Row(
-                      children: [
-                        ShimmerBlock(width: 74, height: 22, radius: 7),
-                        SizedBox(width: 8),
-                        ShimmerBlock(width: 96, height: 22, radius: 7),
-                      ],
-                    ),
-                    SizedBox(height: 10),
-                    ShimmerBlock(width: 190, height: 17, radius: 7),
-                    SizedBox(height: 8),
-                    ShimmerBlock(width: 145, height: 13, radius: 6),
-                  ],
-                ),
+              ShimmerBlock(height: 152, radius: 12),
+              SizedBox(height: 12),
+              Row(
+                children: [
+                  ShimmerBlock(width: 112, height: 22, radius: 999),
+                  Spacer(),
+                  ShimmerBlock(width: 84, height: 24, radius: 999),
+                ],
               ),
-              const SizedBox(width: 12),
-              const ShimmerBlock(width: 72, height: 72, radius: 14),
+              SizedBox(height: 10),
+              ShimmerBlock(width: 220, height: 18, radius: 8),
+              SizedBox(height: 8),
+              ShimmerBlock(width: 164, height: 14, radius: 8),
             ],
           ),
         );
@@ -387,21 +717,20 @@ class FacilityListSkeleton extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.card),
             border: Border.all(color: AppColors.border),
-            boxShadow: AppShadows.cardSoft,
           ),
           child: const Row(
             children: [
-              ShimmerBlock(width: 48, height: 48, radius: 14),
+              ShimmerBlock(width: 48, height: 48, radius: 12),
               SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ShimmerBlock(width: 92, height: 14, radius: 6),
+                    ShimmerBlock(width: 90, height: 14, radius: 6),
                     SizedBox(height: 8),
-                    ShimmerBlock(height: 16, radius: 8),
+                    ShimmerBlock(height: 16, radius: 6),
                   ],
                 ),
               ),
@@ -411,6 +740,584 @@ class FacilityListSkeleton extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class ReportSkeleton extends StatelessWidget {
+  const ReportSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ShimmerBlock(width: 140, height: 18, radius: 8),
+              SizedBox(height: 16),
+              ShimmerBlock(height: 18, radius: 8),
+              SizedBox(height: 12),
+              ShimmerBlock(height: 18, radius: 8),
+              SizedBox(height: 12),
+              ShimmerBlock(width: 200, height: 18, radius: 8),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Modern dashed rounded border container for photo upload dropzone.
+class DashedBorderBox extends StatelessWidget {
+  final Widget child;
+  final Color color;
+  final double radius;
+  final Color fillColor;
+
+  const DashedBorderBox({
+    super.key,
+    required this.child,
+    this.color = AppColors.borderStrong,
+    this.radius = AppRadius.card,
+    this.fillColor = AppColors.secondaryFill,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _DashedRRectPainter(color: color, radius: radius),
+      child: Container(
+        decoration: BoxDecoration(
+          color: fillColor,
+          borderRadius: BorderRadius.circular(radius),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _DashedRRectPainter extends CustomPainter {
+  final Color color;
+  final double radius;
+
+  _DashedRRectPainter({required this.color, required this.radius});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.4
+      ..style = PaintingStyle.stroke;
+
+    final rrect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(radius),
+    );
+    final path = Path()..addRRect(rrect);
+
+    const double dashLength = 7;
+    const double gapLength = 5;
+
+    for (final PathMetric metric in path.computeMetrics()) {
+      double distance = 0;
+      while (distance < metric.length) {
+        final double next = (distance + dashLength).clamp(0, metric.length);
+        canvas.drawPath(metric.extractPath(distance, next), paint);
+        distance += dashLength + gapLength;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRRectPainter oldDelegate) {
+    return oldDelegate.color != color || oldDelegate.radius != radius;
+  }
+}
+
+/// Clean tactile facility card with monospace code, vital badge, and report action.
+class FacilityCard extends StatelessWidget {
+  final Map<String, dynamic> facility;
+  final VoidCallback? onReport;
+
+  const FacilityCard({super.key, required this.facility, this.onReport});
+
+  @override
+  Widget build(BuildContext context) {
+    final id = facility['id']?.toString() ?? '-';
+    final code = facility['code']?.toString() ?? 'FAC-$id';
+    final name =
+        facility['name']?.toString() ??
+        facility['nama_fasilitas']?.toString() ??
+        'Fasilitas #$id';
+    final location =
+        facility['location']?.toString() ??
+        facility['lokasi']?.toString() ??
+        '';
+    final isVital = facility['is_vital'] == true;
+
+    return ScaleTapWrapper(
+      onTap: onReport,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: AppColors.border, width: 1),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: isVital ? AppColors.pendingBg : AppColors.primarySoft,
+                borderRadius: BorderRadius.circular(AppRadius.control),
+                border: Border.all(
+                  color: isVital
+                      ? AppColors.pendingBorder
+                      : AppColors.primaryBorder,
+                ),
+              ),
+              child: Icon(
+                isVital ? Icons.bolt_rounded : Icons.apartment_rounded,
+                color: isVital ? AppColors.pendingText : AppColors.primary,
+                size: 22,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.secondaryFill,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          code,
+                          style: AppTypography.mono.copyWith(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                      ),
+                      if (isVital)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.pendingBg,
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                            border: Border.all(color: AppColors.pendingBorder),
+                          ),
+                          child: const Text(
+                            'Vital',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.pendingText,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.cardTitle,
+                  ),
+                  if (location.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.location_on_outlined,
+                          size: 13,
+                          color: AppColors.inkMuted,
+                        ),
+                        const SizedBox(width: 3),
+                        Expanded(
+                          child: Text(
+                            location,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.inkSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (onReport != null) ...[
+              const SizedBox(width: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.primarySoft,
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                  border: Border.all(color: AppColors.primaryBorder),
+                ),
+                child: const Text(
+                  'Lapor',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tactile complaint ticket card with 16:9 Hero photo thumbnail, shimmer loader & fallback.
+class ComplaintTicketCard extends StatelessWidget {
+  final Map<String, dynamic> complaint;
+  final VoidCallback onTap;
+  final Widget? trailingAction;
+  final bool showReporter;
+
+  const ComplaintTicketCard({
+    super.key,
+    required this.complaint,
+    required this.onTap,
+    this.trailingAction,
+    this.showReporter = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final id = complaint['id']?.toString() ?? '';
+    final title =
+        complaint['title']?.toString() ??
+        complaint['judul']?.toString() ??
+        'Tanpa Judul';
+    final ticketCode =
+        complaint['ticket_code']?.toString() ?? '#${id.isEmpty ? '-' : id}';
+    final status = complaint['status']?.toString() ?? 'Menunggu';
+    final category = AppFormatters.categoryLabel(
+      complaint['category']?.toString(),
+    );
+    final photoUrl = complaint['photo_url']?.toString();
+    final createdAt = AppFormatters.formatDateTime(
+      complaint['created_at']?.toString(),
+    );
+
+    final facilityMap = complaint['facility'] is Map
+        ? Map<String, dynamic>.from(complaint['facility'] as Map)
+        : null;
+    final facilityName =
+        facilityMap?['name']?.toString() ??
+        (complaint['facility_id'] != null
+            ? 'Fasilitas #${complaint['facility_id']}'
+            : '-');
+    final facilityCode = facilityMap?['code']?.toString();
+
+    final reporterMap = complaint['user'] is Map
+        ? Map<String, dynamic>.from(complaint['user'] as Map)
+        : null;
+    final reporterName = reporterMap?['name']?.toString();
+
+    return ScaleTapWrapper(
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: AppColors.border, width: 1),
+        ),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (photoUrl != null && photoUrl.isNotEmpty) ...[
+              _buildHeroPhoto(id, photoUrl),
+              const SizedBox(height: 12),
+            ],
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.secondaryFill,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    ticketCode,
+                    style: AppTypography.mono.copyWith(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  category,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.inkSecondary,
+                  ),
+                ),
+                const Spacer(),
+                StatusBadge(status: status, compact: true),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.cardTitle,
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const Icon(
+                  Icons.location_on_outlined,
+                  size: 14,
+                  color: AppColors.inkMuted,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    facilityCode != null && facilityCode.isNotEmpty
+                        ? '$facilityCode • $facilityName'
+                        : facilityName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.inkSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (showReporter && reporterName != null) ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.person_outline_rounded,
+                    size: 14,
+                    color: AppColors.inkMuted,
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      reporterName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.inkSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 12),
+            const Divider(),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Icon(
+                  Icons.schedule_outlined,
+                  size: 13.5,
+                  color: AppColors.inkMuted,
+                ),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    createdAt,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.inkSecondary,
+                    ),
+                  ),
+                ),
+                if (trailingAction != null)
+                  trailingAction!
+                else
+                  const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Detail',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      SizedBox(width: 3),
+                      Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 14,
+                        color: AppColors.primary,
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeroPhoto(String id, String photoUrl) {
+    final Widget imageWidget = ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.control),
+      child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Image.network(
+          photoUrl,
+          fit: BoxFit.cover,
+          loadingBuilder: (context, child, loadingProgress) {
+            if (loadingProgress == null) return child;
+            return const ShimmerBlock(height: double.infinity, radius: 12);
+          },
+          errorBuilder: (_, _, _) => Container(
+            color: AppColors.secondaryFill,
+            child: const Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.image_not_supported_outlined,
+                    size: 18,
+                    color: AppColors.inkMuted,
+                  ),
+                  SizedBox(width: 6),
+                  Text(
+                    'Foto bukti belum tersedia',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.inkSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (id.isEmpty) return imageWidget;
+    return Hero(tag: complaintHeroTag(id), child: imageWidget);
+  }
+}
+
+typedef ComplaintCard = ComplaintTicketCard;
+
+/// Full-screen tap-to-zoom image viewer with Hero transition.
+class FullScreenPhotoViewer extends StatelessWidget {
+  final String imageUrl;
+  final String heroTag;
+  final String title;
+
+  const FullScreenPhotoViewer({
+    super.key,
+    required this.imageUrl,
+    required this.heroTag,
+    required this.title,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF0B0F17),
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        title: Text(
+          title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        iconTheme: const IconThemeData(color: Colors.white),
+      ),
+      body: Center(
+        child: Hero(
+          tag: heroTag,
+          child: InteractiveViewer(
+            minScale: 1.0,
+            maxScale: 4.0,
+            child: Image.network(
+              imageUrl,
+              fit: BoxFit.contain,
+              loadingBuilder: (context, child, progress) {
+                if (progress == null) return child;
+                return const CircularProgressIndicator(color: Colors.white);
+              },
+              errorBuilder: (_, _, _) => const Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.broken_image_outlined,
+                    color: Colors.white54,
+                    size: 40,
+                  ),
+                  SizedBox(height: 8),
+                  Text(
+                    'Gagal memuat foto resolusi penuh',
+                    style: TextStyle(color: Colors.white70, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -438,57 +1345,41 @@ class EmptyStateBox extends StatelessWidget {
         padding: const EdgeInsets.all(28),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 340),
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: AppColors.border),
-              boxShadow: AppShadows.cardSoft,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 58,
-                  height: 58,
-                  decoration: BoxDecoration(
-                    color: AppColors.bgWarm,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Icon(icon, size: 26, color: AppColors.inkSecondary),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  border: Border.all(color: AppColors.border),
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.ink,
-                    letterSpacing: -0.3,
-                  ),
+                child: Icon(icon, size: 26, color: AppColors.inkSecondary),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: AppTypography.sectionTitle,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: AppTypography.body.copyWith(fontSize: 13),
+              ),
+              if (actionLabel != null && onAction != null) ...[
+                const SizedBox(height: 18),
+                AppPrimaryButton(
+                  label: actionLabel!,
+                  onPressed: onAction,
+                  fullWidth: false,
+                  height: 44,
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  subtitle,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    height: 1.5,
-                    color: AppColors.inkMuted,
-                  ),
-                ),
-                if (actionLabel != null && onAction != null) ...[
-                  const SizedBox(height: 18),
-                  ElevatedButton(
-                    onPressed: onAction,
-                    child: Text(actionLabel!),
-                  ),
-                ],
               ],
-            ),
+            ],
           ),
         ),
       ),
@@ -510,38 +1401,29 @@ class ErrorStateBox extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),
           child: Container(
-            padding: const EdgeInsets.all(22),
+            padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: AppColors.roseBorder),
-              boxShadow: AppShadows.cardSoft,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(color: AppColors.rejectedBorder),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 52,
-                  height: 52,
+                  width: 48,
+                  height: 48,
                   decoration: BoxDecoration(
-                    color: AppColors.roseBg,
-                    borderRadius: BorderRadius.circular(16),
+                    color: AppColors.rejectedBg,
+                    borderRadius: BorderRadius.circular(AppRadius.control),
                   ),
                   child: const Icon(
                     Icons.wifi_off_rounded,
-                    color: AppColors.roseText,
+                    color: AppColors.rejectedText,
                   ),
                 ),
                 const SizedBox(height: 14),
-                const Text(
-                  'Gagal Memuat Data',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.ink,
-                    letterSpacing: -0.3,
-                  ),
-                ),
+                const Text('Gagal Memuat Data', style: AppTypography.cardTitle),
                 const SizedBox(height: 6),
                 Text(
                   message,
@@ -549,11 +1431,11 @@ class ErrorStateBox extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 13,
                     height: 1.45,
-                    color: AppColors.inkMuted,
+                    color: AppColors.inkSecondary,
                   ),
                 ),
                 if (onRetry != null) ...[
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
@@ -572,289 +1454,121 @@ class ErrorStateBox extends StatelessWidget {
   }
 }
 
-class ComplaintCard extends StatelessWidget {
-  final Map<String, dynamic> complaint;
-  final VoidCallback onTap;
-  final Widget? trailingAction;
-  final bool showReporter;
+class AppBottomNavItem {
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
 
-  const ComplaintCard({
+  const AppBottomNavItem({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+  });
+}
+
+/// Royal Sapphire tactile bottom navigation bar with vibrant Sky Cyan active pill.
+class AppBottomNavBar extends StatelessWidget {
+  final int currentIndex;
+  final List<AppBottomNavItem> items;
+  final ValueChanged<int> onTap;
+
+  const AppBottomNavBar({
     super.key,
-    required this.complaint,
+    required this.currentIndex,
+    required this.items,
     required this.onTap,
-    this.trailingAction,
-    this.showReporter = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final title =
-        complaint['title']?.toString() ??
-        complaint['judul']?.toString() ??
-        'Tanpa Judul';
-    final ticketCode =
-        complaint['ticket_code']?.toString() ?? '#${complaint['id'] ?? '-'}';
-    final status = complaint['status']?.toString() ?? 'Menunggu';
-    final priority = complaint['priority']?.toString();
-    final isHighPriority = (priority ?? '').toLowerCase() == 'high';
-    final category = AppFormatters.categoryLabel(
-      complaint['category']?.toString(),
-    );
-    final photoUrl = complaint['photo_url']?.toString();
-    final createdAt = AppFormatters.formatDateTime(
-      complaint['created_at']?.toString(),
-    );
-
-    final facilityMap = complaint['facility'] is Map
-        ? Map<String, dynamic>.from(complaint['facility'] as Map)
-        : null;
-    final facilityName =
-        facilityMap?['name']?.toString() ??
-        (complaint['facility_id'] != null
-            ? 'Fasilitas #${complaint['facility_id']}'
-            : '-');
-    final facilityCode = facilityMap?['code']?.toString();
-    final locationLabel = facilityCode != null && facilityCode.isNotEmpty
-        ? '$facilityCode • $facilityName'
-        : facilityName;
-
-    final reporterMap = complaint['user'] is Map
-        ? Map<String, dynamic>.from(complaint['user'] as Map)
-        : null;
-    final reporterName = reporterMap?['name']?.toString();
-
-    final hasPhoto = photoUrl != null && photoUrl.trim().isNotEmpty;
-
     return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border, width: 1),
-        boxShadow: AppShadows.cardSoft,
+      decoration: const BoxDecoration(
+        color: AppColors.primary,
+        border: Border(top: BorderSide(color: AppColors.primaryPressed, width: 1)),
       ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                ticketCode,
-                                style: AppTheme.monoStyle.copyWith(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.inkMuted,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.surfaceSubtle,
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(
-                                    color: AppColors.borderSoft,
-                                  ),
-                                ),
-                                child: Text(
-                                  category,
-                                  style: const TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.inkSecondary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              StatusPill(
-                                status: status,
-                                compact: true,
-                                uppercase: true,
-                              ),
-                              if (isHighPriority)
-                                const PriorityPill(
-                                  priority: 'high',
-                                  compact: true,
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 9),
-                          Text(
-                            title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.ink,
-                              height: 1.28,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.location_on_outlined,
-                                size: 14,
-                                color: AppColors.inkMuted,
-                              ),
-                              const SizedBox(width: 4),
-                              Expanded(
-                                child: Text(
-                                  locationLabel,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    color: AppColors.inkMuted,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (hasPhoto) ...[
-                      const SizedBox(width: 12),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          width: 76,
-                          height: 76,
-                          decoration: BoxDecoration(
-                            color: AppColors.bgWarm,
-                            border: Border.all(color: AppColors.borderSoft),
-                          ),
-                          child: Image.network(
-                            photoUrl,
-                            fit: BoxFit.cover,
-                            loadingBuilder: (context, child, loadingProgress) {
-                              if (loadingProgress == null) return child;
-                              return const Center(
-                                child: SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                              );
-                            },
-                            errorBuilder: (_, _, _) => const Center(
-                              child: Icon(
-                                Icons.broken_image_outlined,
-                                size: 20,
-                                color: AppColors.inkMuted,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                if (showReporter && reporterName != null) ...[
-                  const SizedBox(height: 8),
-                  Row(
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: List.generate(items.length, (index) {
+              final item = items[index];
+              final selected = index == currentIndex;
+              return Expanded(
+                child: ScaleTapWrapper(
+                  onTap: () => onTap(index),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
-                        Icons.person_outline_rounded,
-                        size: 14,
-                        color: AppColors.inkMuted,
-                      ),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Text(
-                          'Pelapor: $reporterName',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.inkSecondary,
-                            fontWeight: FontWeight.w500,
-                          ),
+                      AnimatedContainer(
+                        duration: AppMotion.medium,
+                        curve: AppMotion.easeOut,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: selected ? 18 : 12,
+                          vertical: 6,
                         ),
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? AppColors.accentSky
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
+                        child: Icon(
+                          selected ? item.activeIcon : item.icon,
+                          size: 21,
+                          color: selected
+                              ? Colors.white
+                              : Colors.white.withValues(alpha: 0.68),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      AnimatedDefaultTextStyle(
+                        duration: AppMotion.medium,
+                        curve: AppMotion.easeOut,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: selected
+                              ? Colors.white
+                              : Colors.white.withValues(alpha: 0.72),
+                        ),
+                        child: Text(item.label),
                       ),
                     ],
                   ),
-                ],
-                const SizedBox(height: 12),
-                const Divider(),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.schedule_outlined,
-                      size: 13.5,
-                      color: AppColors.inkMuted,
-                    ),
-                    const SizedBox(width: 5),
-                    Expanded(
-                      child: Text(
-                        createdAt,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          color: AppColors.inkMuted,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                    if (trailingAction != null)
-                      trailingAction!
-                    else
-                      const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Lihat Detail',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.cobalt,
-                            ),
-                          ),
-                          SizedBox(width: 3),
-                          Icon(
-                            Icons.arrow_forward_rounded,
-                            size: 14,
-                            color: AppColors.cobalt,
-                          ),
-                        ],
-                      ),
-                  ],
                 ),
-              ],
-            ),
+              );
+            }),
           ),
         ),
       ),
     );
   }
+}
+
+/// Smoothly animated modal bottom sheet helper (280ms slide-up).
+Future<T?> showSmoothBottomSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: AppColors.surface,
+    barrierColor: AppColors.ink.withValues(alpha: 0.42),
+    sheetAnimationStyle: const AnimationStyle(
+      duration: Duration(milliseconds: 280),
+      reverseDuration: Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    ),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(AppRadius.sheet),
+      ),
+    ),
+    builder: builder,
+  );
 }

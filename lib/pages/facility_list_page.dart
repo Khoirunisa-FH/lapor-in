@@ -60,72 +60,66 @@ class FacilityListPageState extends State<FacilityListPage> {
     }
   }
 
+  List<Map<String, dynamic>> get _allFacilities => _facilities
+      .whereType<Map>()
+      .map((e) => Map<String, dynamic>.from(e))
+      .toList();
+
   List<Map<String, dynamic>> get _filteredFacilities {
     final query = _searchQuery.trim().toLowerCase();
-    return _facilities
-        .whereType<Map<String, dynamic>>()
-        .map((e) => Map<String, dynamic>.from(e))
-        .where((item) {
-          final isVital = item['is_vital'] == true;
-          if (_filterMode == 'Vital' && !isVital) return false;
-          if (_filterMode == 'Umum' && isVital) return false;
+    return _allFacilities.where((item) {
+      final isVital = item['is_vital'] == true;
+      if (_filterMode == 'Vital' && !isVital) return false;
+      if (_filterMode == 'Umum' && isVital) return false;
 
-          if (query.isEmpty) return true;
-          final name = (item['name']?.toString() ?? '').toLowerCase();
-          final code = (item['code']?.toString() ?? '').toLowerCase();
-          final location = (item['location']?.toString() ?? '').toLowerCase();
-          return name.contains(query) ||
-              code.contains(query) ||
-              location.contains(query);
-        })
-        .toList();
+      if (query.isEmpty) return true;
+      final name = (item['name']?.toString() ?? '').toLowerCase();
+      final code = (item['code']?.toString() ?? '').toLowerCase();
+      final location = (item['location']?.toString() ?? '').toLowerCase();
+      return name.contains(query) ||
+          code.contains(query) ||
+          location.contains(query);
+    }).toList();
   }
 
   @override
   Widget build(BuildContext context) {
+    final all = _allFacilities;
+    final vitalCount = all.where((e) => e['is_vital'] == true).length;
+    final umumCount = all.length - vitalCount;
     final filtered = _filteredFacilities;
 
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   const Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Katalog Fasilitas Kampus',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.ink,
-                            letterSpacing: -0.3,
-                          ),
-                        ),
+                        Text('Fasilitas Kampus', style: AppTypography.pageTitle),
                         SizedBox(height: 2),
                         Text(
-                          'Pilih ruangan atau gedung untuk melapor lebih cepat',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.inkMuted,
-                          ),
+                          'Pilih ruangan atau gedung untuk melapor kendala',
+                          style: AppTypography.caption,
                         ),
                       ],
                     ),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
+                      horizontal: 10,
+                      vertical: 5,
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
                       border: Border.all(color: AppColors.border),
                     ),
                     child: Row(
@@ -133,16 +127,16 @@ class FacilityListPageState extends State<FacilityListPage> {
                       children: [
                         const Icon(
                           Icons.sync_rounded,
-                          size: 12.5,
+                          size: 13,
                           color: AppColors.inkMuted,
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 5),
                         Text(
                           AppFormatters.formatShortSyncTime(_lastSyncTime),
-                          style: AppTheme.tabularNumber.copyWith(
-                            fontSize: 10.5,
-                            color: AppColors.inkMuted,
-                            fontWeight: FontWeight.w600,
+                          style: AppTypography.tabular.copyWith(
+                            fontSize: 11,
+                            color: AppColors.inkSecondary,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ],
@@ -150,7 +144,7 @@ class FacilityListPageState extends State<FacilityListPage> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               TextField(
                 controller: _searchController,
                 onChanged: (value) => setState(() => _searchQuery = value),
@@ -159,7 +153,7 @@ class FacilityListPageState extends State<FacilityListPage> {
                   prefixIcon: const Icon(
                     Icons.search_rounded,
                     size: 20,
-                    color: AppColors.inkMuted,
+                    color: AppColors.inkSecondary,
                   ),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
@@ -172,238 +166,100 @@ class FacilityListPageState extends State<FacilityListPage> {
                       : null,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
-                  children: ['Semua', 'Vital', 'Umum'].map((mode) {
-                    final selected = _filterMode == mode;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(mode),
-                        selected: selected,
-                        showCheckmark: false,
-                        onSelected: (_) => setState(() => _filterMode = mode),
-                        selectedColor: AppColors.obsidian,
-                        backgroundColor: AppColors.surface,
-                        labelStyle: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: selected
-                              ? Colors.white
-                              : AppColors.inkSecondary,
-                        ),
-                        side: BorderSide(
-                          color: selected
-                              ? AppColors.obsidian
-                              : AppColors.border,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                    );
-                  }).toList(),
+                  children: [
+                    AnimatedFilterPill(
+                      label: 'Semua',
+                      count: all.length,
+                      selected: _filterMode == 'Semua',
+                      onTap: () => setState(() => _filterMode = 'Semua'),
+                    ),
+                    const SizedBox(width: 8),
+                    AnimatedFilterPill(
+                      label: 'Vital',
+                      count: vitalCount,
+                      selected: _filterMode == 'Vital',
+                      onTap: () => setState(() => _filterMode = 'Vital'),
+                    ),
+                    const SizedBox(width: 8),
+                    AnimatedFilterPill(
+                      label: 'Umum',
+                      count: umumCount,
+                      selected: _filterMode == 'Umum',
+                      onTap: () => setState(() => _filterMode = 'Umum'),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
         Expanded(
-          child: _isLoading
-              ? const FacilityListSkeleton()
-              : _error != null && _facilities.isEmpty
-              ? ErrorStateBox(
-                  message: _error!,
-                  onRetry: () => loadFacilities(forceRefresh: true),
-                )
-              : filtered.isEmpty
-              ? EmptyStateBox(
-                  icon: Icons.apartment_outlined,
-                  title: _searchQuery.isNotEmpty || _filterMode != 'Semua'
-                      ? 'Fasilitas tidak ditemukan'
-                      : 'Belum ada data fasilitas',
-                  subtitle: _searchQuery.isNotEmpty || _filterMode != 'Semua'
-                      ? 'Coba ubah kata kunci pencarian atau filter kategori fasilitas.'
-                      : 'Tarik layar ke bawah untuk memuat ulang daftar fasilitas kampus.',
-                  actionLabel: _searchQuery.isNotEmpty || _filterMode != 'Semua'
-                      ? 'Reset Filter'
-                      : 'Muat Ulang',
-                  onAction: () {
-                    if (_searchQuery.isNotEmpty || _filterMode != 'Semua') {
-                      _searchController.clear();
-                      setState(() {
-                        _searchQuery = '';
-                        _filterMode = 'Semua';
-                      });
-                    } else {
-                      loadFacilities(forceRefresh: true);
-                    }
-                  },
-                )
-              : RefreshIndicator(
-                  onRefresh: () => loadFacilities(forceRefresh: true),
-                  child: ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-                    itemCount: filtered.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
-                    itemBuilder: (context, index) {
-                      final item = filtered[index];
-                      final id = item['id']?.toString() ?? '-';
-                      final code = item['code']?.toString() ?? 'FAC-$id';
-                      final name =
-                          item['name']?.toString() ??
-                          item['nama_fasilitas']?.toString() ??
-                          'Fasilitas #$id';
-                      final location =
-                          item['location']?.toString() ??
-                          item['lokasi']?.toString() ??
-                          '';
-                      final isVital = item['is_vital'] == true;
-
-                      return Container(
-                        padding: const EdgeInsets.all(15),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: AppColors.border),
-                          boxShadow: AppShadows.cardSoft,
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: isVital
-                                    ? AppColors.coralSoft
-                                    : AppColors.cobaltSoft,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: isVital
-                                      ? AppColors.coralBorder
-                                      : AppColors.cobaltBorder,
-                                ),
-                              ),
-                              child: Icon(
-                                isVital
-                                    ? Icons.bolt_rounded
-                                    : Icons.meeting_room_outlined,
-                                color: isVital
-                                    ? AppColors.coral
-                                    : AppColors.cobalt,
-                                size: 22,
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Wrap(
-                                    spacing: 6,
-                                    runSpacing: 4,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 7.5,
-                                          vertical: 2.5,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.bgWarm,
-                                          borderRadius: BorderRadius.circular(
-                                            7,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          code,
-                                          style: AppTheme.monoStyle.copyWith(
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: AppColors.inkSecondary,
-                                          ),
-                                        ),
-                                      ),
-                                      if (isVital)
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 7.5,
-                                            vertical: 2.5,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: AppColors.coralSoft,
-                                            borderRadius: BorderRadius.circular(
-                                              7,
-                                            ),
-                                            border: Border.all(
-                                              color: AppColors.coralBorder,
-                                            ),
-                                          ),
-                                          child: const Text(
-                                            'VITAL',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w800,
-                                              letterSpacing: 0.4,
-                                              color: AppColors.coral,
-                                            ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    name,
-                                    style: const TextStyle(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.ink,
-                                      height: 1.25,
-                                      letterSpacing: -0.2,
-                                    ),
-                                  ),
-                                  if (location.isNotEmpty) ...[
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      location,
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: AppColors.inkMuted,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            if (widget.onReportFacility != null)
-                              OutlinedButton(
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(0, 38),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                onPressed: () => widget.onReportFacility!(id),
-                                child: const Text(
-                                  'Lapor',
-                                  style: TextStyle(fontSize: 12.5),
-                                ),
-                              ),
-                          ],
-                        ),
-                      );
+          child: AnimatedSwitcher(
+            duration: AppMotion.medium,
+            switchInCurve: AppMotion.easeOut,
+            switchOutCurve: AppMotion.easeOut,
+            child: _isLoading
+                ? const FacilityListSkeleton(key: ValueKey('loading'))
+                : _error != null && _facilities.isEmpty
+                ? ErrorStateBox(
+                    key: const ValueKey('error'),
+                    message: _error!,
+                    onRetry: () => loadFacilities(forceRefresh: true),
+                  )
+                : filtered.isEmpty
+                ? EmptyStateBox(
+                    key: const ValueKey('empty'),
+                    icon: Icons.apartment_outlined,
+                    title: _searchQuery.isNotEmpty || _filterMode != 'Semua'
+                        ? 'Fasilitas tidak ditemukan'
+                        : 'Belum ada data fasilitas',
+                    subtitle: _searchQuery.isNotEmpty || _filterMode != 'Semua'
+                        ? 'Coba ubah kata kunci pencarian atau filter kategori fasilitas.'
+                        : 'Tarik layar ke bawah untuk memuat ulang daftar fasilitas kampus.',
+                    actionLabel:
+                        _searchQuery.isNotEmpty || _filterMode != 'Semua'
+                        ? 'Reset Filter'
+                        : 'Muat Ulang',
+                    onAction: () {
+                      if (_searchQuery.isNotEmpty || _filterMode != 'Semua') {
+                        _searchController.clear();
+                        setState(() {
+                          _searchQuery = '';
+                          _filterMode = 'Semua';
+                        });
+                      } else {
+                        loadFacilities(forceRefresh: true);
+                      }
                     },
+                  )
+                : RefreshIndicator(
+                    key: ValueKey('list-$_filterMode-${filtered.length}'),
+                    color: AppColors.primary,
+                    onRefresh: () => loadFacilities(forceRefresh: true),
+                    child: ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final item = filtered[index];
+                        final id = item['id']?.toString() ?? '-';
+                        return StaggeredEntrance(
+                          index: index,
+                          child: FacilityCard(
+                            facility: item,
+                            onReport: widget.onReportFacility != null
+                                ? () => widget.onReportFacility!(id)
+                                : null,
+                          ),
+                        );
+                      },
+                    ),
                   ),
-                ),
+          ),
         ),
       ],
     );

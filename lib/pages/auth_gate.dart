@@ -35,63 +35,44 @@ class _AuthGateState extends State<AuthGate> {
           return Scaffold(
             backgroundColor: AppColors.bg,
             body: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 28,
-                  vertical: 32,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: AppColors.border),
-                  boxShadow: AppShadows.cardSoft,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        color: AppColors.obsidian,
-                        borderRadius: BorderRadius.circular(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 60,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.circular(AppRadius.card),
+                    ),
+                    child: const Icon(
+                      Icons.campaign_rounded,
+                      color: Colors.white,
+                      size: 30,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('LAPOR-IN', style: AppTypography.pageTitle),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Sistem Pengaduan Fasilitas Kampus',
+                    style: AppTypography.caption,
+                  ),
+                  const SizedBox(height: 20),
+                  const SizedBox(
+                    width: 120,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.all(
+                        Radius.circular(AppRadius.pill),
                       ),
-                      child: const Icon(
-                        Icons.campaign_rounded,
-                        color: AppColors.lime,
-                        size: 28,
+                      child: LinearProgressIndicator(
+                        minHeight: 4,
+                        backgroundColor: AppColors.border,
+                        color: AppColors.primary,
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'LAPOR-IN',
-                      style: TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.ink,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Layanan Pengaduan Infrastruktur Kampus',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.inkMuted,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.4,
-                        color: AppColors.cobalt,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           );

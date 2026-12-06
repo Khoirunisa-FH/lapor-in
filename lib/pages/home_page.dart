@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../repositories/lapor_in_repository.dart';
 import '../screens/create_complaint_screen.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_components.dart';
 import 'complaint_history_page.dart';
 import 'facility_list_page.dart';
 import 'login_page.dart';
@@ -59,14 +60,14 @@ class _HomePageState extends State<HomePage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Text(
-          'Keluar Akun',
-          style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.ink),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          side: const BorderSide(color: AppColors.border),
         ),
+        title: const Text('Keluar Akun', style: AppTypography.sectionTitle),
         content: const Text(
           'Yakin ingin keluar dari sesi aplikasi LAPOR-IN?',
-          style: TextStyle(color: AppColors.inkSecondary, height: 1.45),
+          style: AppTypography.body,
         ),
         actions: [
           TextButton(
@@ -75,7 +76,7 @@ class _HomePageState extends State<HomePage> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.roseText,
+              backgroundColor: AppColors.rejectedText,
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Keluar'),
@@ -119,17 +120,33 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final userName = (_profile?.name ?? '').trim().isNotEmpty
-        ? _profile!.name!.trim()
+        ? _profile!.name.trim()
         : 'Pengguna';
     final userIdentifier = (_profile?.nimNip ?? '').trim();
 
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        toolbarHeight: 74,
-        backgroundColor: AppColors.bg,
+        toolbarHeight: 68,
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
         title: Row(
           children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
+              ),
+              child: const Icon(
+                Icons.campaign_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -140,46 +157,44 @@ class _HomePageState extends State<HomePage> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.ink,
-                      letterSpacing: -0.5,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      letterSpacing: -0.3,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 2),
                   Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2.5,
+                          horizontal: 6,
+                          vertical: 1.5,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(7),
-                          border: Border.all(color: AppColors.border),
+                          color: AppColors.accentSky,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
                         ),
                         child: Text(
                           _roleBadgeLabel,
                           style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.6,
-                            color: AppColors.inkSecondary,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                            letterSpacing: 0.25,
                           ),
                         ),
                       ),
                       if (userIdentifier.isNotEmpty) ...[
-                        const SizedBox(width: 8),
-                        Flexible(
+                        const SizedBox(width: 6),
+                        Expanded(
                           child: Text(
                             userIdentifier,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTheme.monoStyle.copyWith(
+                            style: AppTypography.mono.copyWith(
                               fontSize: 11,
-                              color: AppColors.inkMuted,
-                              fontWeight: FontWeight.w600,
+                              color: Colors.white.withValues(alpha: 0.82),
                             ),
                           ),
                         ),
@@ -192,131 +207,143 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 6),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: IconButton(
-              tooltip: 'Muat ulang',
-              icon: const Icon(
-                Icons.refresh_rounded,
-                size: 20,
-                color: AppColors.ink,
-              ),
-              onPressed: () {
-                if (_selectedIndex == 0) {
-                  _facilityKey.currentState?.loadFacilities(forceRefresh: true);
-                } else {
-                  _historyKey.currentState?.loadComplaints(forceRefresh: true);
-                }
-              },
-            ),
+          _headerActionButton(
+            tooltip: 'Muat ulang',
+            icon: Icons.refresh_rounded,
+            onTap: () {
+              if (_selectedIndex == 0) {
+                _facilityKey.currentState?.loadFacilities(forceRefresh: true);
+              } else {
+                _historyKey.currentState?.loadComplaints(forceRefresh: true);
+              }
+            },
           ),
-          Container(
-            margin: const EdgeInsets.only(right: 14),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: IconButton(
+          const SizedBox(width: 8),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: _headerActionButton(
               tooltip: 'Keluar',
-              onPressed: _isLoggingOut ? null : _handleLogout,
-              icon: _isLoggingOut
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(
-                      Icons.logout_rounded,
-                      size: 20,
-                      color: AppColors.ink,
-                    ),
+              icon: Icons.logout_rounded,
+              isLoading: _isLoggingOut,
+              onTap: _isLoggingOut ? null : _handleLogout,
             ),
           ),
         ],
-      ),
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: [
-          FacilityListPage(
-            key: _facilityKey,
-            onReportFacility: (facilityId) =>
-                _openCreateComplaint(facilityId: facilityId),
-          ),
-          ComplaintHistoryPage(
-            key: _historyKey,
-            onCreatePressed: () => _openCreateComplaint(),
-          ),
-        ],
-      ),
-      floatingActionButton: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: AppShadows.floatingAction,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.primaryPressed),
         ),
-        child: FloatingActionButton.extended(
-          onPressed: () => _openCreateComplaint(),
-          backgroundColor: AppColors.coral,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          highlightElevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          icon: const Icon(Icons.add_rounded, size: 20),
-          label: const Text(
-            'Buat Laporan',
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 13.5,
-              letterSpacing: -0.2,
+      ),
+      body: TweenAnimationBuilder<double>(
+        key: ValueKey(_selectedIndex),
+        tween: Tween(begin: 0.0, end: 1.0),
+        duration: AppMotion.medium,
+        curve: AppMotion.easeOut,
+        builder: (context, value, child) {
+          return Opacity(
+            opacity: value,
+            child: Transform.translate(
+              offset: Offset(0, (1 - value) * 8),
+              child: child,
             ),
-          ),
-        ),
-      ),
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          border: Border(top: BorderSide(color: AppColors.border)),
-        ),
-        child: NavigationBar(
-          height: 68,
-          backgroundColor: AppColors.surface,
-          elevation: 0,
-          indicatorColor: AppColors.cobaltSoft,
-          selectedIndex: _selectedIndex,
-          onDestinationSelected: (index) {
-            setState(() => _selectedIndex = index);
-            if (index == 1) {
-              _historyKey.currentState?.loadComplaints(forceRefresh: true);
-            }
-          },
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.apartment_outlined, color: AppColors.inkMuted),
-              selectedIcon: Icon(
-                Icons.apartment_rounded,
-                color: AppColors.cobalt,
-              ),
-              label: 'Fasilitas',
+          );
+        },
+        child: IndexedStack(
+          index: _selectedIndex,
+          children: [
+            FacilityListPage(
+              key: _facilityKey,
+              onReportFacility: (facilityId) =>
+                  _openCreateComplaint(facilityId: facilityId),
             ),
-            NavigationDestination(
-              icon: Icon(
-                Icons.receipt_long_outlined,
-                color: AppColors.inkMuted,
-              ),
-              selectedIcon: Icon(
-                Icons.receipt_long_rounded,
-                color: AppColors.cobalt,
-              ),
-              label: 'Riwayat',
+            ComplaintHistoryPage(
+              key: _historyKey,
+              onCreatePressed: () => _openCreateComplaint(),
             ),
           ],
+        ),
+      ),
+      floatingActionButton: ScaleTapWrapper(
+        onTap: () => _openCreateComplaint(),
+        child: Container(
+          height: 50,
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          decoration: BoxDecoration(
+            color: AppColors.accentSky,
+            borderRadius: BorderRadius.circular(AppRadius.control),
+            border: Border.all(color: AppColors.accentSkyDark),
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.add_rounded, color: Colors.white, size: 20),
+              SizedBox(width: 8),
+              Text(
+                'Buat Pengaduan',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.1,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: AppBottomNavBar(
+        currentIndex: _selectedIndex,
+        onTap: (index) {
+          setState(() => _selectedIndex = index);
+          if (index == 1) {
+            _historyKey.currentState?.loadComplaints(forceRefresh: true);
+          }
+        },
+        items: const [
+          AppBottomNavItem(
+            icon: Icons.apartment_outlined,
+            activeIcon: Icons.apartment_rounded,
+            label: 'Fasilitas',
+          ),
+          AppBottomNavItem(
+            icon: Icons.receipt_long_outlined,
+            activeIcon: Icons.receipt_long_rounded,
+            label: 'Riwayat',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _headerActionButton({
+    required String tooltip,
+    required IconData icon,
+    VoidCallback? onTap,
+    bool isLoading = false,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: ScaleTapWrapper(
+        onTap: onTap,
+        child: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+          ),
+          alignment: Alignment.center,
+          child: isLoading
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : Icon(icon, size: 19, color: Colors.white),
         ),
       ),
     );

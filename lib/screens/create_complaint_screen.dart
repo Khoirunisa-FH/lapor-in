@@ -44,20 +44,12 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen>
   String? _generalError;
   Map<String, String> _fieldErrors = {};
 
-  static const List<Map<String, dynamic>> _categories = [
-    {
-      'value': 'fasilitas',
-      'label': 'Fasilitas',
-      'icon': Icons.meeting_room_outlined,
-    },
-    {
-      'value': 'kebersihan',
-      'label': 'Kebersihan',
-      'icon': Icons.cleaning_services_outlined,
-    },
-    {'value': 'keamanan', 'label': 'Keamanan', 'icon': Icons.shield_outlined},
-    {'value': 'akademik', 'label': 'Akademik', 'icon': Icons.school_outlined},
-    {'value': 'lainnya', 'label': 'Lainnya', 'icon': Icons.more_horiz_rounded},
+  static const List<Map<String, String>> _categories = [
+    {'value': 'fasilitas', 'label': 'Fasilitas'},
+    {'value': 'kebersihan', 'label': 'Kebersihan'},
+    {'value': 'keamanan', 'label': 'Keamanan'},
+    {'value': 'akademik', 'label': 'Akademik'},
+    {'value': 'lainnya', 'label': 'Lainnya'},
   ];
 
   @override
@@ -90,39 +82,21 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen>
     }
   }
 
-  bool get _isSelectedFacilityVital {
-    if (_selectedFacilityId == null) return false;
-    for (final fac in _facilities) {
-      if (fac['id']?.toString() == _selectedFacilityId) {
-        return fac['is_vital'] == true;
-      }
-    }
-    return false;
-  }
-
-  String _formatFileSize(int bytes) {
-    if (bytes <= 0) return '0 KB';
-    final kb = bytes / 1024;
-    if (kb < 1024) {
-      return '${kb.toStringAsFixed(0)} KB';
-    }
-    final mb = kb / 1024;
-    return '${mb.toStringAsFixed(1)} MB';
-  }
-
   Future<void> _loadFacilities() async {
     setState(() => _loadingFacilities = true);
     try {
       final list = await widget.repository.getFacilities();
       if (!mounted) return;
       final parsed = list
-          .whereType<Map<String, dynamic>>()
+          .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
       setState(() {
         _facilities = parsed;
         if (_selectedFacilityId != null &&
-            !parsed.any((f) => f['id']?.toString() == _selectedFacilityId)) {
+            !parsed.any(
+              (f) => f['id']?.toString() == _selectedFacilityId,
+            )) {
           _selectedFacilityId = null;
         }
         if (_selectedFacilityId == null && parsed.isNotEmpty) {
@@ -148,11 +122,11 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen>
     setState(() => _pendingCount = pending.length);
   }
 
-  /// Langsung membuka file picker / galeri tanpa menampilkan bottom sheet.
-  Future<void> _pickPhoto() async {
+  Future<void> _pickPhotoWithSource(ImageSource source) async {
     if (_isSubmitting) return;
+    final ImageSource safeSource = kIsWeb ? ImageSource.gallery : source;
     final XFile? picked = await _picker.pickImage(
-      source: ImageSource.gallery,
+      source: safeSource,
       imageQuality: 80,
       maxWidth: 1600,
     );
@@ -165,6 +139,73 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen>
       _photoBytes = bytes;
       _fieldErrors.remove('photo');
     });
+  }
+
+  Future<void> _showPhotoSourcePicker() async {
+    if (_isSubmitting) return;
+    if (kIsWeb) {
+      await _pickPhotoWithSource(ImageSource.gallery);
+      return;
+    }
+
+    await showSmoothBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.borderStrong,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Pilih Sumber Foto Bukti',
+                style: AppTypography.sectionTitle,
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                ),
+                leading: const Icon(
+                  Icons.photo_camera_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text('Ambil dari Kamera'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickPhotoWithSource(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                ),
+                leading: const Icon(
+                  Icons.photo_library_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text('Pilih dari Galeri'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pickPhotoWithSource(ImageSource.gallery);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Map<String, String> _parse422Errors(Map<String, List<String>>? rawErrors) {
@@ -191,8 +232,7 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen>
     final bool hasPhoto = _photoBytes != null && _photoBytes!.isNotEmpty;
     if (!hasPhoto) {
       setState(() {
-        _fieldErrors['photo'] =
-            'Foto bukti kondisi fasilitas wajib dilampirkan.';
+        _fieldErrors['photo'] = 'Foto bukti kondisi fasilitas wajib dilampirkan.';
       });
     }
     if (!isValidForm || !hasPhoto) return;
@@ -357,6 +397,8 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen>
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
         title: const Text('Buat Pengaduan'),
         actions: [
           if (_pendingCount > 0)
@@ -364,14 +406,16 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen>
               tooltip: 'Sinkronkan Antrean Offline',
               onPressed: canInteract ? () => _handleSyncPending() : null,
               icon: Badge(
+                backgroundColor: AppColors.accentAmber,
+                textColor: AppColors.ink,
                 label: Text('$_pendingCount'),
-                child: const Icon(Icons.sync_rounded),
+                child: const Icon(Icons.sync_rounded, color: Colors.white),
               ),
             ),
         ],
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1),
+          child: Divider(height: 1, color: AppColors.primaryPressed),
         ),
       ),
       body: SingleChildScrollView(
@@ -388,15 +432,15 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen>
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: AppColors.amberBg,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: AppColors.amberBorder),
+                        color: AppColors.pendingBg,
+                        borderRadius: BorderRadius.circular(AppRadius.card),
+                        border: Border.all(color: AppColors.pendingBorder),
                       ),
                       child: Row(
                         children: [
                           const Icon(
                             Icons.cloud_off_rounded,
-                            color: AppColors.amberText,
+                            color: AppColors.pendingText,
                             size: 20,
                           ),
                           const SizedBox(width: 10),
@@ -405,8 +449,8 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen>
                               'Ada $_pendingCount pengaduan di antrean offline.',
                               style: const TextStyle(
                                 fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.amberText,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.pendingText,
                               ),
                             ),
                           ),
@@ -427,21 +471,21 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen>
                         ],
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                   ],
                   if (_generalError != null) ...[
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: AppColors.roseBg,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: AppColors.roseBorder),
+                        color: AppColors.rejectedBg,
+                        borderRadius: BorderRadius.circular(AppRadius.card),
+                        border: Border.all(color: AppColors.rejectedBorder),
                       ),
                       child: Row(
                         children: [
                           const Icon(
                             Icons.error_outline_rounded,
-                            color: AppColors.roseText,
+                            color: AppColors.rejectedText,
                             size: 20,
                           ),
                           const SizedBox(width: 10),
@@ -450,483 +494,388 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen>
                               _generalError!,
                               style: const TextStyle(
                                 fontSize: 13,
-                                color: AppColors.roseText,
-                                fontWeight: FontWeight.w600,
+                                color: AppColors.rejectedText,
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                   ],
-                  _sectionCard(
-                    title: '1. Lokasi & Kategori',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (_loadingFacilities)
-                          const ShimmerBlock(height: 54, radius: 14)
-                        else if (_facilities.isNotEmpty)
-                          DropdownButtonFormField<String>(
-                            initialValue: _selectedFacilityId,
-                            isExpanded: true,
-                            decoration: InputDecoration(
-                              labelText: 'Lokasi Gedung & Ruangan',
-                              prefixIcon: const Icon(
-                                Icons.apartment_rounded,
-                                size: 20,
-                                color: AppColors.inkMuted,
-                              ),
-                              errorText: _fieldErrors['facility_id'],
-                            ),
-                            items: _facilities.map((fac) {
-                              final id = fac['id']?.toString() ?? '';
-                              final code = fac['code']?.toString() ?? '';
-                              final name =
-                                  fac['name']?.toString() ?? 'Fasilitas #$id';
-                              final isVital = fac['is_vital'] == true;
-                              final label = code.isNotEmpty
-                                  ? '$code • $name'
-                                  : name;
-                              return DropdownMenuItem<String>(
-                                value: id,
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        label,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                    if (isVital)
-                                      Container(
-                                        margin: const EdgeInsets.only(left: 6),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.coralSoft,
-                                          borderRadius: BorderRadius.circular(
-                                            6,
-                                          ),
-                                          border: Border.all(
-                                            color: AppColors.coralBorder,
-                                          ),
-                                        ),
-                                        child: const Text(
-                                          'VITAL',
-                                          style: TextStyle(
-                                            fontSize: 9.5,
-                                            fontWeight: FontWeight.w800,
-                                            color: AppColors.coral,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
+                  StaggeredEntrance(
+                    index: 0,
+                    child: _sectionCard(
+                      step: '1',
+                      title: 'Lokasi & Kategori',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (_loadingFacilities)
+                            const ShimmerBlock(height: 52, radius: 12)
+                          else if (_facilities.isNotEmpty)
+                            DropdownButtonFormField<String>(
+                              initialValue: _selectedFacilityId,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                labelText: 'Pilih Fasilitas Kampus',
+                                prefixIcon: const Icon(
+                                  Icons.apartment_rounded,
+                                  size: 20,
+                                  color: AppColors.primary,
                                 ),
-                              );
-                            }).toList(),
-                            onChanged: canInteract
-                                ? (val) {
-                                    setState(() {
-                                      _selectedFacilityId = val;
-                                      _fieldErrors.remove('facility_id');
-                                    });
-                                  }
-                                : null,
-                            validator: (val) {
-                              if (val == null || val.trim().isEmpty) {
-                                return 'Fasilitas kampus wajib dipilih';
-                              }
-                              return null;
-                            },
-                          )
-                        else
-                          TextFormField(
-                            controller: _facilityManualController,
-                            enabled: canInteract,
-                            keyboardType: TextInputType.number,
-                            decoration: InputDecoration(
-                              labelText: 'ID Fasilitas',
-                              hintText: 'Contoh: 1 atau 2',
-                              prefixIcon: const Icon(Icons.apartment_rounded),
-                              errorText: _fieldErrors['facility_id'],
-                            ),
-                            validator: (val) {
-                              if (val == null || val.trim().isEmpty) {
-                                return 'ID fasilitas wajib diisi';
-                              }
-                              return null;
-                            },
-                          ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'Kategori Masalah',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.ink,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: _categories.map((cat) {
-                            final value = cat['value'] as String;
-                            final label = cat['label'] as String;
-                            final icon = cat['icon'] as IconData;
-                            final isSelected = _selectedCategory == value;
-                            return ChoiceChip(
-                              label: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    icon,
-                                    size: 15,
-                                    color: isSelected
-                                        ? Colors.white
-                                        : AppColors.inkSecondary,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(label),
-                                ],
+                                errorText: _fieldErrors['facility_id'],
                               ),
-                              selected: isSelected,
-                              showCheckmark: false,
-                              onSelected: canInteract
-                                  ? (_) {
+                              items: _facilities.map((fac) {
+                                final id = fac['id']?.toString() ?? '';
+                                final code = fac['code']?.toString() ?? '';
+                                final name =
+                                    fac['name']?.toString() ?? 'Fasilitas #$id';
+                                final isVital = fac['is_vital'] == true;
+                                final label = code.isNotEmpty
+                                    ? '$code • $name'
+                                    : name;
+                                return DropdownMenuItem<String>(
+                                  value: id,
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          label,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 13.5,
+                                            color: AppColors.ink,
+                                          ),
+                                        ),
+                                      ),
+                                      if (isVital)
+                                        Container(
+                                          margin: const EdgeInsets.only(
+                                            left: 6,
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.pendingBg,
+                                            borderRadius: BorderRadius.circular(
+                                              6,
+                                            ),
+                                            border: Border.all(
+                                              color: AppColors.pendingBorder,
+                                            ),
+                                          ),
+                                          child: const Text(
+                                            'Vital',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.pendingText,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
+                              onChanged: canInteract
+                                  ? (val) {
                                       setState(() {
-                                        _selectedCategory = value;
-                                        _fieldErrors.remove('category');
+                                        _selectedFacilityId = val;
+                                        _fieldErrors.remove('facility_id');
                                       });
                                     }
                                   : null,
-                              selectedColor: AppColors.obsidian,
-                              backgroundColor: AppColors.surfaceSubtle,
-                              labelStyle: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: isSelected
-                                    ? Colors.white
-                                    : AppColors.inkSecondary,
+                              validator: (val) {
+                                if (val == null || val.trim().isEmpty) {
+                                  return 'Fasilitas kampus wajib dipilih';
+                                }
+                                return null;
+                              },
+                            )
+                          else
+                            TextFormField(
+                              controller: _facilityManualController,
+                              enabled: canInteract,
+                              keyboardType: TextInputType.number,
+                              decoration: InputDecoration(
+                                labelText: 'ID Fasilitas',
+                                hintText: 'Contoh: 1 atau 2',
+                                prefixIcon: const Icon(Icons.apartment_rounded),
+                                errorText: _fieldErrors['facility_id'],
                               ),
-                              side: BorderSide(
-                                color: isSelected
-                                    ? AppColors.obsidian
-                                    : AppColors.border,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                        if (_fieldErrors['category'] != null) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            _fieldErrors['category']!,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.roseText,
+                              validator: (val) {
+                                if (val == null || val.trim().isEmpty) {
+                                  return 'ID fasilitas wajib diisi';
+                                }
+                                return null;
+                              },
                             ),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'Kategori Masalah',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: _categories.map((cat) {
+                              final value = cat['value']!;
+                              final label = cat['label']!;
+                              return AnimatedFilterPill(
+                                label: label,
+                                selected: _selectedCategory == value,
+                                onTap: canInteract
+                                    ? () {
+                                        setState(() {
+                                          _selectedCategory = value;
+                                          _fieldErrors.remove('category');
+                                        });
+                                      }
+                                    : () {},
+                              );
+                            }).toList(),
+                          ),
+                          if (_fieldErrors['category'] != null) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              _fieldErrors['category']!,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.rejectedText,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  StaggeredEntrance(
+                    index: 1,
+                    child: _sectionCard(
+                      step: '2',
+                      title: 'Detail Kerusakan / Kendala',
+                      child: Column(
+                        children: [
+                          TextFormField(
+                            controller: _titleController,
+                            enabled: canInteract,
+                            textInputAction: TextInputAction.next,
+                            decoration: InputDecoration(
+                              labelText: 'Judul Pengaduan',
+                              hintText: 'Contoh: AC Ruang Lab 2 Tidak Dingin',
+                              errorText: _fieldErrors['title'],
+                            ),
+                            validator: (val) {
+                              if (val == null || val.trim().isEmpty) {
+                                return 'Judul pengaduan wajib diisi';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                          TextFormField(
+                            controller: _descriptionController,
+                            enabled: canInteract,
+                            maxLines: 4,
+                            decoration: InputDecoration(
+                              labelText: 'Deskripsi Kondisi',
+                              hintText:
+                                  'Jelaskan detail kerusakan, lokasi spesifik di ruangan, dan dampaknya...',
+                              alignLabelWithHint: true,
+                              errorText: _fieldErrors['description'],
+                            ),
+                            validator: (val) {
+                              if (val == null || val.trim().isEmpty) {
+                                return 'Deskripsi wajib diisi';
+                              }
+                              return null;
+                            },
                           ),
                         ],
-                      ],
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  _sectionCard(
-                    title: '2. Detail Kerusakan / Kendala',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        TextFormField(
-                          controller: _titleController,
-                          enabled: canInteract,
-                          textInputAction: TextInputAction.next,
-                          decoration: InputDecoration(
-                            labelText: 'Judul Keluhan',
-                            hintText: 'Contoh: AC Ruang Kuliah 204 Mati',
-                            errorText: _fieldErrors['title'],
-                          ),
-                          validator: (val) {
-                            if (val == null || val.trim().isEmpty) {
-                              return 'Judul pengaduan wajib diisi';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 14),
-                        TextFormField(
-                          controller: _descriptionController,
-                          enabled: canInteract,
-                          maxLines: 4,
-                          decoration: InputDecoration(
-                            labelText: 'Deskripsi Kerusakan',
-                            hintText:
-                                'Jelaskan detail kerusakan, lokasi spesifik di ruangan, dan dampaknya...',
-                            alignLabelWithHint: true,
-                            errorText: _fieldErrors['description'],
-                          ),
-                          validator: (val) {
-                            if (val == null || val.trim().isEmpty) {
-                              return 'Deskripsi wajib diisi';
-                            }
-                            return null;
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  _sectionCard(
-                    title: '3. Foto Bukti (Wajib)',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (_photoBytes == null)
-                          Material(
-                            color: AppColors.surfaceSubtle,
-                            borderRadius: BorderRadius.circular(16),
-                            child: InkWell(
-                              onTap: canInteract ? _pickPhoto : null,
-                              borderRadius: BorderRadius.circular(16),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 20,
-                                  vertical: 26,
-                                ),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: _fieldErrors['photo'] != null
-                                        ? AppColors.roseText
-                                        : AppColors.borderStrong,
-                                    width: 1.3,
-                                  ),
-                                ),
-                                child: Column(
-                                  children: [
-                                    Container(
-                                      width: 48,
-                                      height: 48,
-                                      decoration: BoxDecoration(
-                                        color: AppColors.cobaltSoft,
-                                        borderRadius: BorderRadius.circular(14),
-                                      ),
-                                      child: const Icon(
-                                        Icons.add_photo_alternate_outlined,
-                                        color: AppColors.cobalt,
+                  const SizedBox(height: 12),
+                  StaggeredEntrance(
+                    index: 2,
+                    child: _sectionCard(
+                      step: '3',
+                      title: 'Foto Bukti (Wajib)',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AnimatedSwitcher(
+                            duration: AppMotion.medium,
+                            switchInCurve: AppMotion.easeOut,
+                            switchOutCurve: AppMotion.easeOut,
+                            child: _photoBytes == null
+                                ? ScaleTapWrapper(
+                                    key: const ValueKey('dropzone'),
+                                    onTap: canInteract
+                                        ? _showPhotoSourcePicker
+                                        : null,
+                                    child: DashedBorderBox(
+                                      color: _fieldErrors['photo'] != null
+                                          ? AppColors.rejectedText
+                                          : AppColors.borderStrong,
+                                      fillColor: AppColors.secondaryFill,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 20,
+                                          vertical: 28,
+                                        ),
+                                        child: Column(
+                                          children: [
+                                            Container(
+                                              width: 48,
+                                              height: 48,
+                                              decoration: BoxDecoration(
+                                                color: AppColors.primarySoft,
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                                border: Border.all(
+                                                  color:
+                                                      AppColors.primaryBorder,
+                                                ),
+                                              ),
+                                              child: const Icon(
+                                                Icons.add_a_photo_outlined,
+                                                color: AppColors.primary,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 12),
+                                            const Text(
+                                              'Unggah Foto Bukti Kondisi',
+                                              style: AppTypography.cardTitle,
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              kIsWeb
+                                                  ? 'Klik area ini untuk memilih file gambar dari perangkat Anda'
+                                                  : 'Ambil lewat kamera atau pilih foto dari galeri',
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                color: AppColors.inkSecondary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
-                                    const SizedBox(height: 12),
-                                    const Text(
-                                      'Unggah Foto Bukti Kondisi',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppColors.ink,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    const Text(
-                                      'Klik untuk memilih foto dari perangkat',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        color: AppColors.inkMuted,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    const Text(
-                                      'Maks. 2 MB (JPG / PNG)',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.inkPlaceholder,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          )
-                        else
-                          Container(
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceSubtle,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: AspectRatio(
-                                    aspectRatio: 16 / 9,
-                                    child: Image.memory(
-                                      _photoBytes!,
-                                      fit: BoxFit.cover,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.check_circle_rounded,
-                                      size: 16,
-                                      color: AppColors.emeraldText,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                                  )
+                                : Column(
+                                    key: const ValueKey('preview'),
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Stack(
                                         children: [
-                                          Text(
-                                            _pickedFile?.name ??
-                                                'foto_bukti.jpg',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: AppColors.ink,
+                                          ClipRRect(
+                                            borderRadius: BorderRadius.circular(
+                                              AppRadius.control,
+                                            ),
+                                            child: AspectRatio(
+                                              aspectRatio: 16 / 9,
+                                              child: Image.memory(
+                                                _photoBytes!,
+                                                fit: BoxFit.cover,
+                                              ),
                                             ),
                                           ),
-                                          Text(
-                                            '${_formatFileSize(_photoBytes!.length)} • Maks. 2 MB (JPG/PNG)',
-                                            style: AppTheme.tabularNumber
-                                                .copyWith(
-                                                  fontSize: 11,
-                                                  color: AppColors.inkMuted,
+                                          Positioned(
+                                            top: 10,
+                                            right: 10,
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                _floatingPhotoAction(
+                                                  tooltip: 'Ganti foto',
+                                                  icon: Icons.swap_horiz_rounded,
+                                                  onTap: canInteract
+                                                      ? _showPhotoSourcePicker
+                                                      : null,
                                                 ),
+                                                const SizedBox(width: 8),
+                                                _floatingPhotoAction(
+                                                  tooltip: 'Hapus foto',
+                                                  icon: Icons
+                                                      .delete_outline_rounded,
+                                                  iconColor:
+                                                      AppColors.rejectedText,
+                                                  onTap: canInteract
+                                                      ? () {
+                                                          setState(() {
+                                                            _pickedFile = null;
+                                                            _photoBytes = null;
+                                                          });
+                                                        }
+                                                      : null,
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ],
                                       ),
-                                    ),
-                                    TextButton.icon(
-                                      onPressed: canInteract
-                                          ? _pickPhoto
-                                          : null,
-                                      icon: const Icon(
-                                        Icons.swap_horiz_rounded,
-                                        size: 17,
+                                      const SizedBox(height: 10),
+                                      Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.check_circle_rounded,
+                                            size: 16,
+                                            color: AppColors.resolvedText,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              _pickedFile?.name ??
+                                                  'foto_bukti.jpg',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.ink,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      label: const Text('Ganti'),
-                                    ),
-                                    IconButton(
-                                      tooltip: 'Hapus foto',
-                                      onPressed: canInteract
-                                          ? () {
-                                              setState(() {
-                                                _pickedFile = null;
-                                                _photoBytes = null;
-                                              });
-                                            }
-                                          : null,
-                                      icon: const Icon(
-                                        Icons.delete_outline_rounded,
-                                        color: AppColors.roseText,
-                                        size: 20,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
+                                    ],
+                                  ),
                           ),
-                        if (_fieldErrors['photo'] != null) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            _fieldErrors['photo']!,
-                            style: const TextStyle(
-                              color: AppColors.roseText,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
+                          if (_fieldErrors['photo'] != null) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              _fieldErrors['photo']!,
+                              style: const TextStyle(
+                                color: AppColors.rejectedText,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
-                          ),
+                          ],
                         ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: _isSelectedFacilityVital
-                          ? AppColors.coralSoft
-                          : AppColors.cobaltSoft,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: _isSelectedFacilityVital
-                            ? AppColors.coralBorder
-                            : AppColors.cobaltBorder,
                       ),
                     ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.info_rounded,
-                          size: 18,
-                          color: _isSelectedFacilityVital
-                              ? AppColors.coral
-                              : AppColors.cobalt,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            _isSelectedFacilityVital
-                                ? 'Fasilitas terpilih berstatus Vital. Sistem otomatis menetapkan Prioritas Tinggi untuk penanganan lebih cepat.'
-                                : 'Sistem otomatis menetapkan Prioritas Tinggi untuk fasilitas vital seperti ruang kuliah atau laboratorium.',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              height: 1.45,
-                              fontWeight: FontWeight.w600,
-                              color: _isSelectedFacilityVital
-                                  ? AppColors.coralDark
-                                  : AppColors.cobaltDark,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
-                  const SizedBox(height: 22),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.cobalt,
-                      minimumSize: const Size.fromHeight(52),
-                    ),
+                  const SizedBox(height: 20),
+                  AppPrimaryButton(
+                    label: 'Kirim Pengaduan',
+                    icon: Icons.send_rounded,
+                    isLoading: _isSubmitting,
                     onPressed: canInteract ? _submitComplaint : null,
-                    child: _isSubmitting
-                        ? const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.2,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              SizedBox(width: 10),
-                              Text('Mengirim Laporan...'),
-                            ],
-                          )
-                        : const Text('Kirim Pengaduan'),
+                    height: 52,
                   ),
                 ],
               ),
@@ -937,28 +886,71 @@ class _CreateComplaintScreenState extends State<CreateComplaintScreen>
     );
   }
 
-  Widget _sectionCard({required String title, required Widget child}) {
+  Widget _floatingPhotoAction({
+    required String tooltip,
+    required IconData icon,
+    Color iconColor = AppColors.ink,
+    VoidCallback? onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: ScaleTapWrapper(
+        onTap: onTap,
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: AppColors.surface.withValues(alpha: 0.94),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppColors.border),
+          ),
+          alignment: Alignment.center,
+          child: Icon(icon, size: 18, color: iconColor),
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionCard({
+    required String step,
+    required String title,
+    required Widget child,
+  }) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppShadows.cardSoft,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.border, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w800,
-              color: AppColors.ink,
-              letterSpacing: -0.2,
-            ),
+          Row(
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: AppColors.primarySoft,
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(color: AppColors.primaryBorder),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  step,
+                  style: AppTypography.tabular.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(title, style: AppTypography.sectionTitle),
+            ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           child,
         ],
       ),
