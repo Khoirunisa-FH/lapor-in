@@ -28,6 +28,7 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
   List<dynamic> _complaints = [];
   bool _isLoading = true;
   bool _isLoggingOut = false;
+  bool _isResetting = false;
   String? _error;
   String _selectedStatus = 'Semua';
   String _searchQuery = '';
@@ -690,122 +691,206 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final officerName = _profile?.name ?? 'Petugas Sarpras';
-    final officerId = _profile?.nimNip ?? 'SARPRAS';
+  Future<void> _handleResetComplaints() async {
+    if (_isResetting) return;
 
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      appBar: AppBar(
-        toolbarHeight: 68,
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        title: Row(
+    final bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        title: const Row(
           children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
-              ),
-              child: const Icon(
-                Icons.engineering_rounded,
-                color: Colors.white,
-                size: 20,
-              ),
+            Icon(
+              Icons.warning_amber_rounded,
+              color: AppColors.rejectedText,
+              size: 22,
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: 8),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'LAPOR-IN • Sarpras',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.accentAmber,
-                          borderRadius: BorderRadius.circular(AppRadius.pill),
-                        ),
-                        child: const Text(
-                          'PETUGAS',
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.ink,
-                            letterSpacing: 0.25,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          '$officerName • $officerId',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: Colors.white.withValues(alpha: 0.82),
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+              child: Text('Reset Data Tiket', style: AppTypography.sectionTitle),
             ),
           ],
         ),
+        content: const Text(
+          'Hapus semua tiket pengaduan dan mulai dari 0? Tindakan ini tidak dapat dibatalkan.',
+          style: AppTypography.body,
+        ),
         actions: [
-          _headerActionButton(
-            tooltip: 'Muat ulang',
-            icon: Icons.refresh_rounded,
-            onTap: () {
-              if (_selectedTab == 0) {
-                _loadAllComplaints(forceRefresh: true);
-              } else if (_selectedTab == 1) {
-                _loadFacilities(forceRefresh: true);
-              } else {
-                _loadMonthlyReport();
-              }
-            },
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
           ),
-          const SizedBox(width: 8),
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: _headerActionButton(
-              tooltip: 'Keluar',
-              icon: Icons.logout_rounded,
-              isLoading: _isLoggingOut,
-              onTap: _isLoggingOut ? null : _handleLogout,
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.rejectedText,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Reset Tiket'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true || !mounted) return;
+
+    setState(() => _isResetting = true);
+    try {
+      await _repository.resetComplaints();
+      if (!mounted) return;
+      setState(() {
+        _complaints = [];
+        _selectedStatus = 'Semua';
+        _searchController.clear();
+        _searchQuery = '';
+      });
+      AppSnackbar.show(
+        context,
+        'Semua tiket pengaduan berhasil dihapus.',
+        isSuccess: true,
+      );
+      await _loadAllComplaints(forceRefresh: true);
+    } catch (e) {
+      if (!mounted) return;
+      AppSnackbar.show(context, e.toString(), isError: true);
+    } finally {
+      if (mounted) setState(() => _isResetting = false);
+    }
+  }
+
+  SliverAppBar _buildSliverAppBar() {
+    final officerName = _profile?.name ?? 'Petugas Sarpras';
+    final officerId = _profile?.nimNip ?? 'SARPRAS';
+
+    return SliverAppBar(
+      floating: true,
+      snap: true,
+      pinned: false,
+      toolbarHeight: 68,
+      backgroundColor: AppColors.primary,
+      foregroundColor: Colors.white,
+      title: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
+            ),
+            child: const Icon(
+              Icons.engineering_rounded,
+              color: Colors.white,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'LAPOR-IN • Sarpras',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.accentAmber,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                      child: const Text(
+                        'PETUGAS',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.ink,
+                          letterSpacing: 0.25,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '$officerName • $officerId',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: Colors.white.withValues(alpha: 0.82),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ],
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, color: AppColors.primaryPressed),
-        ),
       ),
+      actions: [
+        _headerActionButton(
+          tooltip: 'Reset Tiket',
+          icon: Icons.delete_sweep_rounded,
+          isLoading: _isResetting,
+          isDestructive: true,
+          onTap: _isResetting ? null : _handleResetComplaints,
+        ),
+        const SizedBox(width: 6),
+        _headerActionButton(
+          tooltip: 'Muat ulang',
+          icon: Icons.refresh_rounded,
+          onTap: () {
+            if (_selectedTab == 0) {
+              _loadAllComplaints(forceRefresh: true);
+            } else if (_selectedTab == 1) {
+              _loadFacilities(forceRefresh: true);
+            } else {
+              _loadMonthlyReport();
+            }
+          },
+        ),
+        const SizedBox(width: 6),
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: _headerActionButton(
+            tooltip: 'Keluar',
+            icon: Icons.logout_rounded,
+            isLoading: _isLoggingOut,
+            onTap: _isLoggingOut ? null : _handleLogout,
+          ),
+        ),
+      ],
+      bottom: const PreferredSize(
+        preferredSize: Size.fromHeight(1),
+        child: Divider(height: 1, color: AppColors.primaryPressed),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.bg,
       body: TweenAnimationBuilder<double>(
         key: ValueKey(_selectedTab),
         tween: Tween(begin: 0.0, end: 1.0),
@@ -894,18 +979,25 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
     required IconData icon,
     VoidCallback? onTap,
     bool isLoading = false,
+    bool isDestructive = false,
   }) {
     return Tooltip(
       message: tooltip,
       child: ScaleTapWrapper(
         onTap: onTap,
         child: Container(
-          width: 38,
-          height: 38,
+          width: 36,
+          height: 36,
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.14),
+            color: isDestructive
+                ? AppColors.rejectedBorder.withValues(alpha: 0.24)
+                : Colors.white.withValues(alpha: 0.14),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+            border: Border.all(
+              color: isDestructive
+                  ? AppColors.rejectedBorder.withValues(alpha: 0.5)
+                  : Colors.white.withValues(alpha: 0.22),
+            ),
           ),
           alignment: Alignment.center,
           child: isLoading
@@ -927,213 +1019,224 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
     final all = _allItems;
     final filtered = _filteredItems;
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Antrean Pengaduan', style: AppTypography.pageTitle),
-              const SizedBox(height: 2),
-              const Text(
-                'Pantau KPI tiket aktif dan perbarui progres penanganan',
-                style: AppTypography.caption,
-              ),
-              const SizedBox(height: 14),
-              Row(
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: () => _loadAllComplaints(forceRefresh: true),
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          _buildSliverAppBar(),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  KpiMetricTile(
-                    label: 'Total',
-                    count: all.length,
-                    dotColor: AppColors.ink,
-                    isSelected: _selectedStatus == 'Semua',
-                    onTap: () => setState(() => _selectedStatus = 'Semua'),
+                  const Text(
+                    'Antrean Pengaduan',
+                    style: AppTypography.pageTitle,
                   ),
-                  const SizedBox(width: 8),
-                  KpiMetricTile(
-                    label: 'Menunggu',
-                    count: _countByStatus('Menunggu'),
-                    dotColor: AppColors.pendingText,
-                    isSelected: _selectedStatus == 'Menunggu',
-                    onTap: () => setState(() => _selectedStatus = 'Menunggu'),
+                  const SizedBox(height: 2),
+                  const Text(
+                    'Pantau KPI tiket aktif dan perbarui progres penanganan',
+                    style: AppTypography.caption,
                   ),
-                  const SizedBox(width: 8),
-                  KpiMetricTile(
-                    label: 'Diproses',
-                    count: _countByStatus('Diproses'),
-                    dotColor: AppColors.progressText,
-                    isSelected: _selectedStatus == 'Diproses',
-                    onTap: () => setState(() => _selectedStatus = 'Diproses'),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      KpiMetricTile(
+                        label: 'Total',
+                        count: all.length,
+                        dotColor: AppColors.ink,
+                        isSelected: _selectedStatus == 'Semua',
+                        onTap: () => setState(() => _selectedStatus = 'Semua'),
+                      ),
+                      const SizedBox(width: 8),
+                      KpiMetricTile(
+                        label: 'Menunggu',
+                        count: _countByStatus('Menunggu'),
+                        dotColor: AppColors.pendingText,
+                        isSelected: _selectedStatus == 'Menunggu',
+                        onTap: () =>
+                            setState(() => _selectedStatus = 'Menunggu'),
+                      ),
+                      const SizedBox(width: 8),
+                      KpiMetricTile(
+                        label: 'Diproses',
+                        count: _countByStatus('Diproses'),
+                        dotColor: AppColors.progressText,
+                        isSelected: _selectedStatus == 'Diproses',
+                        onTap: () =>
+                            setState(() => _selectedStatus = 'Diproses'),
+                      ),
+                      const SizedBox(width: 8),
+                      KpiMetricTile(
+                        label: 'Selesai',
+                        count: _countByStatus('Selesai'),
+                        dotColor: AppColors.resolvedText,
+                        isSelected: _selectedStatus == 'Selesai',
+                        onTap: () =>
+                            setState(() => _selectedStatus = 'Selesai'),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  KpiMetricTile(
-                    label: 'Selesai',
-                    count: _countByStatus('Selesai'),
-                    dotColor: AppColors.resolvedText,
-                    isSelected: _selectedStatus == 'Selesai',
-                    onTap: () => setState(() => _selectedStatus = 'Selesai'),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _searchController,
+                    onChanged: (value) => setState(() => _searchQuery = value),
+                    decoration: InputDecoration(
+                      hintText:
+                          'Cari kode tiket, judul, lokasi, atau pelapor...',
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        size: 20,
+                        color: AppColors.inkSecondary,
+                      ),
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                            )
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: _statusFilters.map((status) {
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: AnimatedFilterPill(
+                            label: status,
+                            count: _countByStatus(status),
+                            selected: _selectedStatus == status,
+                            onTap: () =>
+                                setState(() => _selectedStatus = status),
+                          ),
+                        );
+                      }).toList(),
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _searchController,
-                onChanged: (value) => setState(() => _searchQuery = value),
-                decoration: InputDecoration(
-                  hintText: 'Cari kode tiket, judul, lokasi, atau pelapor...',
-                  prefixIcon: const Icon(
-                    Icons.search_rounded,
-                    size: 20,
-                    color: AppColors.inkSecondary,
-                  ),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 18),
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() => _searchQuery = '');
-                          },
-                        )
-                      : null,
-                ),
-              ),
-              const SizedBox(height: 12),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: _statusFilters.map((status) {
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: AnimatedFilterPill(
-                        label: status,
-                        count: _countByStatus(status),
-                        selected: _selectedStatus == status,
-                        onTap: () => setState(() => _selectedStatus = status),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-        Expanded(
-          child: AnimatedSwitcher(
-            duration: AppMotion.medium,
-            switchInCurve: AppMotion.easeOut,
-            switchOutCurve: AppMotion.easeOut,
-            child: _isLoading
-                ? const ComplaintListSkeleton(key: ValueKey('loading'))
-                : _error != null && _complaints.isEmpty
-                ? ErrorStateBox(
-                    key: const ValueKey('error'),
-                    message: _error!,
-                    onRetry: () => _loadAllComplaints(forceRefresh: true),
-                  )
-                : filtered.isEmpty
-                ? EmptyStateBox(
-                    key: const ValueKey('empty'),
-                    icon: Icons.inbox_outlined,
-                    title: _searchQuery.isNotEmpty || _selectedStatus != 'Semua'
-                        ? 'Tiket tidak ditemukan'
-                        : 'Belum ada pengaduan masuk',
-                    subtitle:
-                        _searchQuery.isNotEmpty || _selectedStatus != 'Semua'
-                        ? 'Coba ubah filter status atau kata kunci pencarian.'
-                        : 'Semua pengaduan mahasiswa akan tampil di panel ini.',
-                    actionLabel:
-                        _searchQuery.isNotEmpty || _selectedStatus != 'Semua'
-                        ? 'Reset Filter'
-                        : 'Muat Ulang',
-                    onAction: () {
-                      if (_searchQuery.isNotEmpty ||
-                          _selectedStatus != 'Semua') {
-                        _searchController.clear();
-                        setState(() {
-                          _searchQuery = '';
-                          _selectedStatus = 'Semua';
-                        });
-                      } else {
-                        _loadAllComplaints(forceRefresh: true);
-                      }
-                    },
-                  )
-                : RefreshIndicator(
-                    key: ValueKey('tickets-$_selectedStatus-${filtered.length}'),
-                    color: AppColors.primary,
-                    onRefresh: () => _loadAllComplaints(forceRefresh: true),
-                    child: ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-                      itemCount: filtered.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        final item = filtered[index];
-                        final id = item['id']?.toString() ?? '';
-                        return StaggeredEntrance(
-                          index: index,
-                          child: ComplaintTicketCard(
-                            complaint: item,
-                            showReporter: true,
-                            onTap: () async {
-                              if (id.isEmpty) return;
-                              final updated = await Navigator.of(context)
-                                  .push<bool>(
-                                    MaterialPageRoute(
-                                      builder: (_) => ComplaintDetailPage(
-                                        complaintId: id,
-                                        initialData: item,
-                                        isSarpras: true,
-                                      ),
-                                    ),
-                                  );
-                              if (updated == true && mounted) {
-                                _loadAllComplaints(forceRefresh: true);
-                              }
-                            },
-                            trailingAction: ScaleTapWrapper(
-                              onTap: () => _openUpdateStatusSheet(item),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primarySoft,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: AppColors.primaryBorder,
-                                  ),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.edit_note_rounded,
-                                      size: 16,
-                                      color: AppColors.primary,
-                                    ),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      'Ubah Status',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.primary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+          if (_isLoading)
+            const SliverToBoxAdapter(child: ComplaintListSkeleton())
+          else if (_error != null && _complaints.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12, bottom: 48),
+                child: ErrorStateBox(
+                  message: _error!,
+                  onRetry: () => _loadAllComplaints(forceRefresh: true),
+                ),
+              ),
+            )
+          else if (filtered.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12, bottom: 48),
+                child: EmptyStateBox(
+                  icon: Icons.inbox_outlined,
+                  title: _searchQuery.isNotEmpty || _selectedStatus != 'Semua'
+                      ? 'Tiket tidak ditemukan'
+                      : 'Belum ada pengaduan masuk',
+                  subtitle:
+                      _searchQuery.isNotEmpty || _selectedStatus != 'Semua'
+                      ? 'Coba ubah filter status atau kata kunci pencarian.'
+                      : 'Semua pengaduan mahasiswa akan tampil di panel ini.',
+                  actionLabel:
+                      _searchQuery.isNotEmpty || _selectedStatus != 'Semua'
+                      ? 'Reset Filter'
+                      : 'Muat Ulang',
+                  onAction: () {
+                    if (_searchQuery.isNotEmpty || _selectedStatus != 'Semua') {
+                      _searchController.clear();
+                      setState(() {
+                        _searchQuery = '';
+                        _selectedStatus = 'Semua';
+                      });
+                    } else {
+                      _loadAllComplaints(forceRefresh: true);
+                    }
+                  },
+                ),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+              sliver: SliverList.separated(
+                itemCount: filtered.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                itemBuilder: (context, index) {
+                  final item = filtered[index];
+                  final id = item['id']?.toString() ?? '';
+                  return StaggeredEntrance(
+                    index: index,
+                    child: ComplaintTicketCard(
+                      complaint: item,
+                      showReporter: true,
+                      onTap: () async {
+                        if (id.isEmpty) return;
+                        final updated = await Navigator.of(context).push<bool>(
+                          MaterialPageRoute(
+                            builder: (_) => ComplaintDetailPage(
+                              complaintId: id,
+                              initialData: item,
+                              isSarpras: true,
                             ),
                           ),
                         );
+                        if (updated == true && mounted) {
+                          _loadAllComplaints(forceRefresh: true);
+                        }
                       },
+                      trailingAction: ScaleTapWrapper(
+                        onTap: () => _openUpdateStatusSheet(item),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primarySoft,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppColors.primaryBorder),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.edit_note_rounded,
+                                size: 16,
+                                color: AppColors.primary,
+                              ),
+                              SizedBox(width: 4),
+                              Text(
+                                'Ubah Status',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-          ),
-        ),
-      ],
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -1143,164 +1246,170 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
     final umumCount = all.length - vitalCount;
     final filtered = _filteredFacilities;
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: () => _loadFacilities(forceRefresh: true),
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          _buildSliverAppBar(),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Manajemen Fasilitas',
-                          style: AppTypography.pageTitle,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Manajemen Fasilitas',
+                              style: AppTypography.pageTitle,
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Kelola gedung & ruangan aktif di sistem kampus',
+                              style: AppTypography.caption,
+                            ),
+                          ],
                         ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Kelola gedung & ruangan aktif di sistem kampus',
-                          style: AppTypography.caption,
+                      ),
+                      const SizedBox(width: 10),
+                      AppPrimaryButton(
+                        label: 'Tambah',
+                        icon: Icons.add_rounded,
+                        fullWidth: false,
+                        height: 40,
+                        onPressed: _openCreateFacilitySheet,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _facilitySearchController,
+                    onChanged: (value) =>
+                        setState(() => _facilitySearchQuery = value),
+                    decoration: InputDecoration(
+                      hintText: 'Cari kode, nama fasilitas, atau lokasi...',
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        size: 20,
+                        color: AppColors.inkSecondary,
+                      ),
+                      suffixIcon: _facilitySearchQuery.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close_rounded, size: 18),
+                              onPressed: () {
+                                _facilitySearchController.clear();
+                                setState(() => _facilitySearchQuery = '');
+                              },
+                            )
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        AnimatedFilterPill(
+                          label: 'Semua',
+                          count: all.length,
+                          selected: _facilityFilterMode == 'Semua',
+                          onTap: () =>
+                              setState(() => _facilityFilterMode = 'Semua'),
+                        ),
+                        const SizedBox(width: 8),
+                        AnimatedFilterPill(
+                          label: 'Vital',
+                          count: vitalCount,
+                          selected: _facilityFilterMode == 'Vital',
+                          onTap: () =>
+                              setState(() => _facilityFilterMode = 'Vital'),
+                        ),
+                        const SizedBox(width: 8),
+                        AnimatedFilterPill(
+                          label: 'Umum',
+                          count: umumCount,
+                          selected: _facilityFilterMode == 'Umum',
+                          onTap: () =>
+                              setState(() => _facilityFilterMode = 'Umum'),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  AppPrimaryButton(
-                    label: 'Tambah',
-                    icon: Icons.add_rounded,
-                    fullWidth: false,
-                    height: 40,
-                    onPressed: _openCreateFacilitySheet,
-                  ),
                 ],
               ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _facilitySearchController,
-                onChanged: (value) =>
-                    setState(() => _facilitySearchQuery = value),
-                decoration: InputDecoration(
-                  hintText: 'Cari kode, nama fasilitas, atau lokasi...',
-                  prefixIcon: const Icon(
-                    Icons.search_rounded,
-                    size: 20,
-                    color: AppColors.inkSecondary,
-                  ),
-                  suffixIcon: _facilitySearchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 18),
-                          onPressed: () {
-                            _facilitySearchController.clear();
-                            setState(() => _facilitySearchQuery = '');
-                          },
-                        )
-                      : null,
+            ),
+          ),
+          if (_loadingFacilities)
+            const SliverToBoxAdapter(child: FacilityListSkeleton())
+          else if (_facilitiesError != null && _facilities.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12, bottom: 96),
+                child: ErrorStateBox(
+                  message: _facilitiesError!,
+                  onRetry: () => _loadFacilities(forceRefresh: true),
                 ),
               ),
-              const SizedBox(height: 12),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    AnimatedFilterPill(
-                      label: 'Semua',
-                      count: all.length,
-                      selected: _facilityFilterMode == 'Semua',
-                      onTap: () =>
-                          setState(() => _facilityFilterMode = 'Semua'),
-                    ),
-                    const SizedBox(width: 8),
-                    AnimatedFilterPill(
-                      label: 'Vital',
-                      count: vitalCount,
-                      selected: _facilityFilterMode == 'Vital',
-                      onTap: () =>
-                          setState(() => _facilityFilterMode = 'Vital'),
-                    ),
-                    const SizedBox(width: 8),
-                    AnimatedFilterPill(
-                      label: 'Umum',
-                      count: umumCount,
-                      selected: _facilityFilterMode == 'Umum',
-                      onTap: () => setState(() => _facilityFilterMode = 'Umum'),
-                    ),
-                  ],
+            )
+          else if (filtered.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12, bottom: 96),
+                child: EmptyStateBox(
+                  icon: Icons.apartment_outlined,
+                  title:
+                      _facilitySearchQuery.isNotEmpty ||
+                          _facilityFilterMode != 'Semua'
+                      ? 'Fasilitas tidak ditemukan'
+                      : 'Belum ada fasilitas terdaftar',
+                  subtitle:
+                      _facilitySearchQuery.isNotEmpty ||
+                          _facilityFilterMode != 'Semua'
+                      ? 'Coba ubah kata kunci pencarian atau filter kategori.'
+                      : 'Tambahkan fasilitas kampus pertama agar mahasiswa bisa memilih lokasi pengaduan.',
+                  actionLabel:
+                      _facilitySearchQuery.isNotEmpty ||
+                          _facilityFilterMode != 'Semua'
+                      ? 'Reset Filter'
+                      : 'Tambah Fasilitas',
+                  onAction: () {
+                    if (_facilitySearchQuery.isNotEmpty ||
+                        _facilityFilterMode != 'Semua') {
+                      _facilitySearchController.clear();
+                      setState(() {
+                        _facilitySearchQuery = '';
+                        _facilityFilterMode = 'Semua';
+                      });
+                    } else {
+                      _openCreateFacilitySheet();
+                    }
+                  },
                 ),
               ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: AnimatedSwitcher(
-            duration: AppMotion.medium,
-            switchInCurve: AppMotion.easeOut,
-            switchOutCurve: AppMotion.easeOut,
-            child: _loadingFacilities
-                ? const FacilityListSkeleton(key: ValueKey('loading'))
-                : _facilitiesError != null && _facilities.isEmpty
-                ? ErrorStateBox(
-                    key: const ValueKey('error'),
-                    message: _facilitiesError!,
-                    onRetry: () => _loadFacilities(forceRefresh: true),
-                  )
-                : filtered.isEmpty
-                ? EmptyStateBox(
-                    key: const ValueKey('empty'),
-                    icon: Icons.apartment_outlined,
-                    title:
-                        _facilitySearchQuery.isNotEmpty ||
-                            _facilityFilterMode != 'Semua'
-                        ? 'Fasilitas tidak ditemukan'
-                        : 'Belum ada fasilitas terdaftar',
-                    subtitle:
-                        _facilitySearchQuery.isNotEmpty ||
-                            _facilityFilterMode != 'Semua'
-                        ? 'Coba ubah kata kunci pencarian atau filter kategori.'
-                        : 'Tambahkan fasilitas kampus pertama agar mahasiswa bisa memilih lokasi pengaduan.',
-                    actionLabel:
-                        _facilitySearchQuery.isNotEmpty ||
-                            _facilityFilterMode != 'Semua'
-                        ? 'Reset Filter'
-                        : 'Tambah Fasilitas',
-                    onAction: () {
-                      if (_facilitySearchQuery.isNotEmpty ||
-                          _facilityFilterMode != 'Semua') {
-                        _facilitySearchController.clear();
-                        setState(() {
-                          _facilitySearchQuery = '';
-                          _facilityFilterMode = 'Semua';
-                        });
-                      } else {
-                        _openCreateFacilitySheet();
-                      }
-                    },
-                  )
-                : RefreshIndicator(
-                    key: ValueKey(
-                      'fac-$_facilityFilterMode-${filtered.length}',
-                    ),
-                    color: AppColors.primary,
-                    onRefresh: () => _loadFacilities(forceRefresh: true),
-                    child: ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-                      itemCount: filtered.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        return StaggeredEntrance(
-                          index: index,
-                          child: FacilityCard(facility: filtered[index]),
-                        );
-                      },
-                    ),
-                  ),
-          ),
-        ),
-      ],
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+              sliver: SliverList.separated(
+                itemCount: filtered.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                itemBuilder: (context, index) {
+                  return StaggeredEntrance(
+                    index: index,
+                    child: FacilityCard(facility: filtered[index]),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -1322,151 +1431,163 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
     final currentYear = DateTime.now().year;
     final years = [currentYear - 1, currentYear, currentYear + 1];
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-      children: [
-        const Text('Laporan Bulanan', style: AppTypography.pageTitle),
-        const SizedBox(height: 2),
-        const Text(
-          'Rekapitulasi pengaduan fasilitas per periode bulan & tahun',
-          style: AppTypography.caption,
-        ),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: DropdownButtonFormField<int>(
-                      initialValue: _reportMonth,
-                      decoration: const InputDecoration(labelText: 'Bulan'),
-                      items: List.generate(
-                        12,
-                        (i) => DropdownMenuItem<int>(
-                          value: i + 1,
-                          child: Text(months[i]),
-                        ),
-                      ),
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() => _reportMonth = val);
-                        }
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 2,
-                    child: DropdownButtonFormField<int>(
-                      initialValue: _reportYear,
-                      decoration: const InputDecoration(labelText: 'Tahun'),
-                      items: years
-                          .map(
-                            (y) => DropdownMenuItem<int>(
-                              value: y,
-                              child: Text('$y'),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() => _reportYear = val);
-                        }
-                      },
-                    ),
-                  ),
-                ],
+    return CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        _buildSliverAppBar(),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
+          sliver: SliverList(
+            delegate: SliverChildListDelegate([
+              const Text('Laporan Bulanan', style: AppTypography.pageTitle),
+              const SizedBox(height: 2),
+              const Text(
+                'Rekapitulasi pengaduan fasilitas per periode bulan & tahun',
+                style: AppTypography.caption,
               ),
               const SizedBox(height: 14),
-              AppPrimaryButton(
-                label: 'Tampilkan Rekapitulasi',
-                icon: Icons.analytics_outlined,
-                isLoading: _loadingReport,
-                onPressed: _loadMonthlyReport,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        AnimatedSwitcher(
-          duration: AppMotion.medium,
-          switchInCurve: AppMotion.easeOut,
-          switchOutCurve: AppMotion.easeOut,
-          child: _loadingReport
-              ? const ReportSkeleton(key: ValueKey('loading'))
-              : _reportError != null
-              ? Container(
-                  key: const ValueKey('error'),
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    border: Border.all(
-                      color: _reportStatusCode == 403
-                          ? AppColors.pendingBorder
-                          : AppColors.rejectedBorder,
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: _reportStatusCode == 403
-                              ? AppColors.pendingBg
-                              : AppColors.rejectedBg,
-                          borderRadius: BorderRadius.circular(
-                            AppRadius.control,
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: DropdownButtonFormField<int>(
+                            initialValue: _reportMonth,
+                            decoration: const InputDecoration(
+                              labelText: 'Bulan',
+                            ),
+                            items: List.generate(
+                              12,
+                              (i) => DropdownMenuItem<int>(
+                                value: i + 1,
+                                child: Text(months[i]),
+                              ),
+                            ),
+                            onChanged: (val) {
+                              if (val != null) {
+                                setState(() => _reportMonth = val);
+                              }
+                            },
                           ),
                         ),
-                        child: Icon(
-                          _reportStatusCode == 403
-                              ? Icons.lock_outline_rounded
-                              : Icons.error_outline_rounded,
-                          color: _reportStatusCode == 403
-                              ? AppColors.pendingText
-                              : AppColors.rejectedText,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 2,
+                          child: DropdownButtonFormField<int>(
+                            initialValue: _reportYear,
+                            decoration: const InputDecoration(
+                              labelText: 'Tahun',
+                            ),
+                            items: years
+                                .map(
+                                  (y) => DropdownMenuItem<int>(
+                                    value: y,
+                                    child: Text('$y'),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (val) {
+                              if (val != null) {
+                                setState(() => _reportYear = val);
+                              }
+                            },
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        _reportStatusCode == 403
-                            ? 'Akses Terbatas (${_reportStatusCode ?? 403})'
-                            : 'Gagal Memuat Laporan',
-                        style: AppTypography.cardTitle,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        _reportError!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.inkSecondary,
-                          height: 1.45,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              : _reportData != null
-              ? _buildReportContent(_reportData!)
-              : const EmptyStateBox(
-                  key: ValueKey('empty'),
-                  icon: Icons.bar_chart_rounded,
-                  title: 'Siap Memuat Laporan',
-                  subtitle:
-                      'Pilih periode bulan & tahun lalu tekan Tampilkan Rekapitulasi.',
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    AppPrimaryButton(
+                      label: 'Tampilkan Rekapitulasi',
+                      icon: Icons.analytics_outlined,
+                      isLoading: _loadingReport,
+                      onPressed: _loadMonthlyReport,
+                    ),
+                  ],
                 ),
+              ),
+              const SizedBox(height: 16),
+              AnimatedSwitcher(
+                duration: AppMotion.medium,
+                switchInCurve: AppMotion.easeOut,
+                switchOutCurve: AppMotion.easeOut,
+                child: _loadingReport
+                    ? const ReportSkeleton(key: ValueKey('loading'))
+                    : _reportError != null
+                    ? Container(
+                        key: const ValueKey('error'),
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(AppRadius.card),
+                          border: Border.all(
+                            color: _reportStatusCode == 403
+                                ? AppColors.pendingBorder
+                                : AppColors.rejectedBorder,
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: _reportStatusCode == 403
+                                    ? AppColors.pendingBg
+                                    : AppColors.rejectedBg,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.control,
+                                ),
+                              ),
+                              child: Icon(
+                                _reportStatusCode == 403
+                                    ? Icons.lock_outline_rounded
+                                    : Icons.error_outline_rounded,
+                                color: _reportStatusCode == 403
+                                    ? AppColors.pendingText
+                                    : AppColors.rejectedText,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              _reportStatusCode == 403
+                                  ? 'Akses Terbatas (${_reportStatusCode ?? 403})'
+                                  : 'Gagal Memuat Laporan',
+                              style: AppTypography.cardTitle,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              _reportError!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.inkSecondary,
+                                height: 1.45,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : _reportData != null
+                    ? _buildReportContent(_reportData!)
+                    : const EmptyStateBox(
+                        key: ValueKey('empty'),
+                        icon: Icons.bar_chart_rounded,
+                        title: 'Siap Memuat Laporan',
+                        subtitle:
+                            'Pilih periode bulan & tahun lalu tekan Tampilkan Rekapitulasi.',
+                      ),
+              ),
+            ]),
+          ),
         ),
       ],
     );

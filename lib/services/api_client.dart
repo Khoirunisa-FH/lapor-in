@@ -235,6 +235,20 @@ class ApiClient {
     }
   }
 
+  Future<dynamic> delete(String path, {String? token}) async {
+    try {
+      final response = await _httpClient
+          .delete(
+            _buildUri(path),
+            headers: _buildHeaders(token: token, isJson: false),
+          )
+          .timeout(timeout);
+      return _handleResponse(response);
+    } catch (e) {
+      _rethrowNetworkError(e);
+    }
+  }
+
   Future<dynamic> postMultipart(
     String path, {
     required Map<String, String> fields,

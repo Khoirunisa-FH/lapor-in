@@ -467,6 +467,17 @@ class LaporInRepository {
     return _extractObject(response);
   }
 
+  Future<void> resetComplaints() async {
+    final String? token = await getToken();
+    await _apiClient.delete('/complaints/reset', token: token);
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_allComplaintsCacheKey);
+    await prefs.remove(_allComplaintsCacheTimeKey);
+    await prefs.remove(_myComplaintsCacheKey);
+    await prefs.remove(_myComplaintsCacheTimeKey);
+  }
+
   Future<Map<String, dynamic>> getMonthlyReport({
     int? month,
     int? year,

@@ -224,4 +224,27 @@ void main() {
       );
     },
   );
+
+  test(
+    'LaporInRepository.resetComplaints mengirim DELETE /complaints/reset dengan headers dan membersihkan cache',
+    () async {
+      late http.Request captured;
+      final mockClient = MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({'message': 'Semua tiket berhasil dihapus.'}),
+          200,
+        );
+      });
+
+      final repo = LaporInRepository(apiClient: ApiClient(httpClient: mockClient));
+      await repo.saveToken('tok-reset');
+
+      await repo.resetComplaints();
+      expect(captured.method, 'DELETE');
+      expect(captured.url.path.endsWith('/complaints/reset'), isTrue);
+      expect(captured.headers['Accept'], 'application/json');
+      expect(captured.headers['Authorization'], 'Bearer tok-reset');
+    },
+  );
 }

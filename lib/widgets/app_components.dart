@@ -536,10 +536,10 @@ class KpiMetricTile extends StatelessWidget {
         child: AnimatedContainer(
           duration: AppMotion.medium,
           curve: AppMotion.easeOut,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           decoration: BoxDecoration(
             color: isSelected ? AppColors.primarySoft : AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.card),
+            borderRadius: BorderRadius.circular(AppRadius.control),
             border: Border.all(
               color: isSelected ? AppColors.primary : AppColors.border,
               width: 1,
@@ -551,21 +551,21 @@ class KpiMetricTile extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    width: 7,
-                    height: 7,
+                    width: 6,
+                    height: 6,
                     decoration: BoxDecoration(
                       color: dotColor,
                       shape: BoxShape.circle,
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 5),
                   Expanded(
                     child: Text(
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 10.5,
                         fontWeight: FontWeight.w600,
                         color: AppColors.inkSecondary,
                       ),
@@ -573,11 +573,11 @@ class KpiMetricTile extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 3),
               Text(
                 '$count',
                 style: AppTypography.tabular.copyWith(
-                  fontSize: 20,
+                  fontSize: 18,
                   fontWeight: FontWeight.w700,
                   color: AppColors.ink,
                   letterSpacing: -0.4,
@@ -1341,16 +1341,17 @@ class EmptyStateBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 340),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 60,
-                height: 60,
+                width: 56,
+                height: 56,
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(AppRadius.card),
@@ -1358,7 +1359,7 @@ class EmptyStateBox extends StatelessWidget {
                 ),
                 child: Icon(icon, size: 26, color: AppColors.inkSecondary),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               Text(
                 title,
                 textAlign: TextAlign.center,
@@ -1371,7 +1372,7 @@ class EmptyStateBox extends StatelessWidget {
                 style: AppTypography.body.copyWith(fontSize: 13),
               ),
               if (actionLabel != null && onAction != null) ...[
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 AppPrimaryButton(
                   label: actionLabel!,
                   onPressed: onAction,
@@ -1396,8 +1397,9 @@ class ErrorStateBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),
           child: Container(

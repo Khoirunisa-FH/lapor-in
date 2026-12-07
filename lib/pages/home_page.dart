@@ -117,123 +117,131 @@ class _HomePageState extends State<HomePage> {
     return 'MAHASISWA';
   }
 
-  @override
-  Widget build(BuildContext context) {
+  SliverAppBar _buildSliverAppBar() {
     final userName = (_profile?.name ?? '').trim().isNotEmpty
         ? _profile!.name.trim()
         : 'Pengguna';
     final userIdentifier = (_profile?.nimNip ?? '').trim();
 
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      appBar: AppBar(
-        toolbarHeight: 68,
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        title: Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
-              ),
-              child: const Icon(
-                Icons.campaign_rounded,
-                color: Colors.white,
-                size: 20,
-              ),
+    return SliverAppBar(
+      floating: true,
+      snap: true,
+      pinned: false,
+      toolbarHeight: 68,
+      backgroundColor: AppColors.primary,
+      foregroundColor: Colors.white,
+      title: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Halo, $userName',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      letterSpacing: -0.3,
-                    ),
+            child: const Icon(
+              Icons.campaign_rounded,
+              color: Colors.white,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Halo, $userName',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                    letterSpacing: -0.3,
                   ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1.5,
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.accentSky,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                      child: Text(
+                        _roleBadgeLabel,
+                        style: const TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                          letterSpacing: 0.25,
                         ),
-                        decoration: BoxDecoration(
-                          color: AppColors.accentSky,
-                          borderRadius: BorderRadius.circular(AppRadius.pill),
-                        ),
+                      ),
+                    ),
+                    if (userIdentifier.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      Expanded(
                         child: Text(
-                          _roleBadgeLabel,
-                          style: const TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                            letterSpacing: 0.25,
+                          userIdentifier,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.mono.copyWith(
+                            fontSize: 11,
+                            color: Colors.white.withValues(alpha: 0.82),
                           ),
                         ),
                       ),
-                      if (userIdentifier.isNotEmpty) ...[
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            userIdentifier,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.mono.copyWith(
-                              fontSize: 11,
-                              color: Colors.white.withValues(alpha: 0.82),
-                            ),
-                          ),
-                        ),
-                      ],
                     ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          _headerActionButton(
-            tooltip: 'Muat ulang',
-            icon: Icons.refresh_rounded,
-            onTap: () {
-              if (_selectedIndex == 0) {
-                _facilityKey.currentState?.loadFacilities(forceRefresh: true);
-              } else {
-                _historyKey.currentState?.loadComplaints(forceRefresh: true);
-              }
-            },
-          ),
-          const SizedBox(width: 8),
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: _headerActionButton(
-              tooltip: 'Keluar',
-              icon: Icons.logout_rounded,
-              isLoading: _isLoggingOut,
-              onTap: _isLoggingOut ? null : _handleLogout,
+                  ],
+                ),
+              ],
             ),
           ),
         ],
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, color: AppColors.primaryPressed),
-        ),
       ),
+      actions: [
+        _headerActionButton(
+          tooltip: 'Muat ulang',
+          icon: Icons.refresh_rounded,
+          onTap: () {
+            if (_selectedIndex == 0) {
+              _facilityKey.currentState?.loadFacilities(forceRefresh: true);
+            } else {
+              _historyKey.currentState?.loadComplaints(forceRefresh: true);
+            }
+          },
+        ),
+        const SizedBox(width: 8),
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: _headerActionButton(
+            tooltip: 'Keluar',
+            icon: Icons.logout_rounded,
+            isLoading: _isLoggingOut,
+            onTap: _isLoggingOut ? null : _handleLogout,
+          ),
+        ),
+      ],
+      bottom: const PreferredSize(
+        preferredSize: Size.fromHeight(1),
+        child: Divider(height: 1, color: AppColors.primaryPressed),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sliverAppBar = _buildSliverAppBar();
+
+    return Scaffold(
+      backgroundColor: AppColors.bg,
       body: TweenAnimationBuilder<double>(
         key: ValueKey(_selectedIndex),
         tween: Tween(begin: 0.0, end: 1.0),
@@ -253,11 +261,13 @@ class _HomePageState extends State<HomePage> {
           children: [
             FacilityListPage(
               key: _facilityKey,
+              sliverAppBar: sliverAppBar,
               onReportFacility: (facilityId) =>
                   _openCreateComplaint(facilityId: facilityId),
             ),
             ComplaintHistoryPage(
               key: _historyKey,
+              sliverAppBar: sliverAppBar,
               onCreatePressed: () => _openCreateComplaint(),
             ),
           ],
