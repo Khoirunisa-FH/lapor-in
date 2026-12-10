@@ -711,7 +711,10 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
             ),
             SizedBox(width: 8),
             Expanded(
-              child: Text('Reset Data Tiket', style: AppTypography.sectionTitle),
+              child: Text(
+                'Reset Data Tiket',
+                style: AppTypography.sectionTitle,
+              ),
             ),
           ],
         ),
@@ -1259,34 +1262,14 @@ class _SarprasHomePageState extends State<SarprasHomePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Manajemen Fasilitas',
-                              style: AppTypography.pageTitle,
-                            ),
-                            SizedBox(height: 2),
-                            Text(
-                              'Kelola gedung & ruangan aktif di sistem kampus',
-                              style: AppTypography.caption,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      AppPrimaryButton(
-                        label: 'Tambah',
-                        icon: Icons.add_rounded,
-                        fullWidth: false,
-                        height: 40,
-                        onPressed: _openCreateFacilitySheet,
-                      ),
-                    ],
+                  const Text(
+                    'Manajemen Fasilitas',
+                    style: AppTypography.pageTitle,
+                  ),
+                  const SizedBox(height: 2),
+                  const Text(
+                    'Kelola gedung & ruangan aktif di sistem kampus',
+                    style: AppTypography.caption,
                   ),
                   const SizedBox(height: 12),
                   TextField(
